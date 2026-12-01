@@ -21,6 +21,8 @@ type DeviceRequest {
     isPrepped: Boolean
     "1-based position among the grace requests accepted past the membership cap; null otherwise"
     membershipGraceIndex: Int
+    "When the status last changed (not edited: status only). Backfilled from the audit trail."
+    statusUpdatedAt: Instant
 }
 
 "A representation of a page result from a query"
@@ -166,6 +168,7 @@ input DeviceRequestWhereInput {
     collectionDate: TimeComparison
     collectionMethod: CollectionMethodComparison
     isPrepped: BooleanComparison
+    statusUpdatedAt: TimeComparison
     AND: [DeviceRequestWhereInput!]
     OR: [DeviceRequestWhereInput!]
     NOT: [DeviceRequestWhereInput!]
