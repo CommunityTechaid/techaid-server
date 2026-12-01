@@ -1,5 +1,6 @@
 package cta.app
 
+import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
@@ -34,6 +35,11 @@ class AdminConfig(
     var membershipOverLimitMode: MembershipOverLimitMode = MembershipOverLimitMode.GRACE,
     // How many requests past the cap GRACE mode accepts; unused in BLOCK mode.
     var membershipGraceRequests: Int = 2,
+    // Weekly task-alerts email digest (#334): off by default; recipients is a comma-separated list
+    // of addresses (a Google group address is fine).
+    var taskAlertDigestEnabled: Boolean = false,
+    @Column(columnDefinition = "text")
+    var taskAlertDigestRecipients: String = "",
 )
 
 interface AdminConfigRepository :

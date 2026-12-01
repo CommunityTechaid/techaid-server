@@ -141,6 +141,8 @@ class AdminSettingAuditService(
                 "canPublicRequestDesktop" to config.canPublicRequestDesktop,
                 "membershipOverLimitMode" to config.membershipOverLimitMode,
                 "membershipGraceRequests" to config.membershipGraceRequests,
+                "taskAlertDigestEnabled" to config.taskAlertDigestEnabled,
+                "taskAlertDigestRecipients" to config.taskAlertDigestRecipients,
             ).entries.associate { (field, value) -> Ref(SettingType.ADMIN_CONFIG, field, field) to Value(encode(value)) }
 
         fun boroughs(
