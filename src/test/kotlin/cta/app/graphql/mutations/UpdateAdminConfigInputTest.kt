@@ -61,4 +61,20 @@ class UpdateAdminConfigInputTest {
         assertEquals(MembershipOverLimitMode.GRACE, updated.membershipOverLimitMode)
         assertEquals(2, updated.membershipGraceRequests)
     }
+
+    @Test
+    fun `digest settings update independently and an empty recipients string clears the list`() {
+        val config = existing()
+        UpdateAdminConfigInput(taskAlertDigestEnabled = true, taskAlertDigestRecipients = " a@x.org,b@x.org ").apply(config)
+        assertEquals(true, config.taskAlertDigestEnabled)
+        assertEquals("a@x.org,b@x.org", config.taskAlertDigestRecipients)
+        assertEquals(2, config.membershipGraceRequests)
+
+        UpdateAdminConfigInput(membershipGraceRequests = 3).apply(config)
+        assertEquals(true, config.taskAlertDigestEnabled)
+        assertEquals("a@x.org,b@x.org", config.taskAlertDigestRecipients)
+
+        UpdateAdminConfigInput(taskAlertDigestRecipients = "").apply(config)
+        assertEquals("", config.taskAlertDigestRecipients)
+    }
 }

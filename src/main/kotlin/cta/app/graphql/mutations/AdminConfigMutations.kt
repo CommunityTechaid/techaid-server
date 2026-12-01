@@ -49,6 +49,8 @@ data class UpdateAdminConfigInput(
     val membershipOverLimitMode: MembershipOverLimitMode? = null,
     @get:Min(0)
     val membershipGraceRequests: Int? = null,
+    val taskAlertDigestEnabled: Boolean? = null,
+    val taskAlertDigestRecipients: String? = null,
 ) {
     fun apply(entity: AdminConfig): AdminConfig {
         val self = this
@@ -61,6 +63,8 @@ data class UpdateAdminConfigInput(
             canPublicRequestDesktop = self.canPublicRequestDesktop ?: canPublicRequestDesktop
             membershipOverLimitMode = self.membershipOverLimitMode ?: membershipOverLimitMode
             membershipGraceRequests = self.membershipGraceRequests ?: membershipGraceRequests
+            taskAlertDigestEnabled = self.taskAlertDigestEnabled ?: taskAlertDigestEnabled
+            taskAlertDigestRecipients = self.taskAlertDigestRecipients?.trim() ?: taskAlertDigestRecipients
         }
     }
 }

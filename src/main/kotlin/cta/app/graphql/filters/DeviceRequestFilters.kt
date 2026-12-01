@@ -26,6 +26,7 @@ class DeviceRequestWhereInput(
     var collectionMethod: CollectionMethodComparison? = null,
     var referringOrganisationContact: ReferringOrganisationContactWhereInput? = null,
     var isPrepped: BooleanComparison? = null,
+    var statusUpdatedAt: TimeComparison<Instant>? = null,
     var AND: MutableList<DeviceRequestWhereInput> = mutableListOf(),
     var OR: MutableList<DeviceRequestWhereInput> = mutableListOf(),
     var NOT: MutableList<DeviceRequestWhereInput> = mutableListOf(),
@@ -44,6 +45,7 @@ class DeviceRequestWhereInput(
         collectionDate?.let { builder.and(it.build(entity.collectionDate)) }
         collectionMethod?.let { builder.and(it.build(entity.collectionMethod)) }
         isPrepped?.let { builder.and(it.build(entity.isPrepped)) }
+        statusUpdatedAt?.let { builder.and(it.build(entity.statusUpdatedAt)) }
         if (AND.isNotEmpty()) {
             AND.forEach {
                 builder.and(it.build(entity))

@@ -14,8 +14,12 @@ import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.ManyToOne
 import jakarta.persistence.OneToMany
+import jakarta.persistence.PostLoad
+import jakarta.persistence.PrePersist
+import jakarta.persistence.PreUpdate
 import jakarta.persistence.SequenceGenerator
 import jakarta.persistence.Table
+import jakarta.persistence.Transient
 import org.hibernate.annotations.CreationTimestamp
 import org.hibernate.annotations.Formula
 import org.hibernate.annotations.SQLOrder
@@ -174,7 +178,33 @@ class DeviceRequest(
     // 1-based position among the grace requests accepted past the membership cap; null for every
     // request that was within the allowance (or created while membership-support was off).
     var membershipGraceIndex: Int? = null,
+    // When `status` last changed (#333). Stamped by [stampStatusChange] on every status change, so no
+    // assignment site has to remember to. Not audited: the audit table is unchanged and the History
+    // tab shows no noise. Backfilled from the audit trail by V26.12.01.1000.
+    @NotAudited
+    var statusUpdatedAt: Instant = Instant.now(),
 ) {
+    // The status as it was when this entity was loaded (or first persisted); null until then.
+    @Transient
+    private var statusAtLoad: DeviceRequestStatus? = null
+
+    @PostLoad
+    @PrePersist
+    fun captureStatus() {
+        statusAtLoad = status
+    }
+
+    // Hibernate re-copies entity state after PreUpdate callbacks, so a field set here is written by
+    // the UPDATE that is already being issued (pinned by DeviceRequestStatusUpdatedAtTest).
+    @PreUpdate
+    fun stampStatusChange() {
+        val before = statusAtLoad
+        if (before != null && before != status) {
+            statusUpdatedAt = Instant.now()
+        }
+        statusAtLoad = status
+    }
+
     fun addKit(kit: Kit) {
         kits.add(kit)
         kit.deviceRequest = this

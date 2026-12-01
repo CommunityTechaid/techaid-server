@@ -63,6 +63,7 @@ Resolution order: env `DATASOURCE_URL` → property `db-url` → localhost defau
 | `GMAIL_ADDRESS` | `communitytechaid@gmail.com` | `gmail.address` | `MailService.kt:32` | From-address |
 | `GMAIL_ENABLED` | **`false`** | `gmail.enabled` | `MailService.kt:35` | **Email kill-switch** — see §3 |
 | `GMAIL_BCC_ADDRESS` | `distributions@communitytechaid.org.uk` | `gmail.bcc-address` | `MailService.kt:38` | |
+| `DASHBOARD_URL` | `https://app.communitytechaid.org.uk` | `app.dashboard-url` | `TaskAlertDigestService.kt` | Base URL of the dashboard for links in emails (the weekly task-alerts digest links `<url>/dashboard/device-requests/<id>`). Set it on UAT to the UAT dashboard host or digest links will point at production |
 | `TYPEFORM_KEY` | `''` | `typeform.key` | `TypeformService.kt:23` | HMAC key for Typeform webhook signature check |
 | `DDL_AUTO` | `validate` (via `${DDL_AUTO:${ddl-auto:validate}}`) | `spring.jpa.hibernate.ddl-auto` | Hibernate | Policy-guarded — see §3 |
 | `SHOW_SQL` | `false` (via `${SHOW_SQL:${show-sql:false}}`) | `hibernate.show_sql` | Hibernate | |

@@ -1,0 +1,28 @@
+"""
+One task-alert rule's result (#331). Rules the caller's permissions do not cover are omitted; every
+other rule is returned in a fixed order even when its count is 0.
+"""
+type TaskAlert {
+    "PREP_DUE | INCOMPLETE_COLLECTION_DELIVERY | READY_NOT_BOOKED"
+    key: String!
+    count: Int!
+    "PREP_DUE only: the start of the window (now)"
+    windowStart: Instant
+    "PREP_DUE only: 17:00 UK time on the Friday of next calendar week"
+    windowEnd: Instant
+    "INCOMPLETE_COLLECTION_DELIVERY: collectionDate < cutoff. READY_NOT_BOOKED: statusUpdatedAt < cutoff"
+    cutoff: Instant
+    "7 for INCOMPLETE_COLLECTION_DELIVERY, 21 for READY_NOT_BOOKED; null for PREP_DUE"
+    thresholdDays: Int
+    "PREP_DUE only: how many of the counted requests have fewer kits assigned than devices requested"
+    unassignedCount: Int
+}
+
+extend type Query {
+    taskAlerts: [TaskAlert!]!
+}
+
+extend type Mutation {
+    "Sends the weekly task-alerts digest now to the configured recipients (ignores the enabled toggle). Returns false if nothing was sent."
+    sendTaskAlertDigest: Boolean
+}
