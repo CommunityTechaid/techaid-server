@@ -23,16 +23,19 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
-          cache: gradle
+
+      # Caches the Gradle User Home (dependencies, wrapper) and the build cache. Replaces
+      # setup-java's `cache: gradle`. Entries are written on pushes to the default branch (dev)
+      # and only read on other branches and PRs.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Run ktlint
-        run: ./gradlew ktlintCheck
-
-      - name: Run tests
-        run: ./gradlew test
+      # One invocation: a second ./gradlew call pays Gradle start-up and configuration again.
+      - name: Run ktlint and tests
+        run: ./gradlew ktlintCheck test
 
       - name: Upload test reports
         if: always()
@@ -42,7 +45,10 @@ jobs:
           path: build/reports/tests/
 
   build:
-    needs: test
+    # Runs in parallel with `test` to save wall-clock, so a run whose tests go red still pushes
+    # its image. Nothing deploys it automatically: deploy-testing needs BOTH jobs, and :dev only
+    # moves on a deploy. The :v<version> tag below does move, so check a run went green before
+    # pinning production to a :v tag with promote.yml's image_tag.
     # Push events only. On a pull_request the image tags below would resolve to :dev and
     # :dev-<sha>, publishing UNMERGED code to the tag UAT deploys from and that promote.yml
     # treats as "the image currently running on UAT". PRs must run the gates, not publish.
@@ -94,7 +100,8 @@ jobs:
           cache-to: type=gha,mode=max
 
   deploy-testing:
-    needs: build
+    # Both: build supplies the image, test is the gate. Never drop `test` from this list.
+    needs: [test, build]
     if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     # Merges close together start overlapping runs. Without this, each deploy races the others:
