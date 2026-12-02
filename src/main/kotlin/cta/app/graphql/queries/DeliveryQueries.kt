@@ -55,8 +55,7 @@ class DeliveryQueries(
     fun deliveryBookingEligibilityPublic(
         @Argument ctaReference: Long,
     ): DeliveryBookingEligibilityGql {
-        val clientIp = clientIpResolver.resolve()
-        if (!rateLimiter.tryAcquire(clientIp)) {
+        if (!rateLimiter.tryAcquire(clientIpResolver.rateLimitKey())) {
             throw DeliveryBookingException("Too many booking attempts. Please wait a few minutes and try again.")
         }
         val eligibility = delivery.checkBookingEligibility(ctaReference)

@@ -29,7 +29,7 @@ class PublicCreateThrottle(
 ) {
     fun acquireOrThrow(limiter: BookingRateLimiter) {
         if (isStaff()) return
-        if (!limiter.tryAcquire(clientIpResolver.resolve())) throw PublicCreateRateLimitException()
+        if (!limiter.tryAcquire(clientIpResolver.rateLimitKey())) throw PublicCreateRateLimitException()
     }
 
     /**
@@ -38,7 +38,7 @@ class PublicCreateThrottle(
      */
     fun acquireLookupOrThrow(limiter: BookingRateLimiter) {
         if (isStaffReader()) return
-        if (!limiter.tryAcquire(clientIpResolver.resolve())) throw PublicLookupRateLimitException()
+        if (!limiter.tryAcquire(clientIpResolver.rateLimitKey())) throw PublicLookupRateLimitException()
     }
 
     fun isStaffReader(): Boolean = hasAny(STAFF_READ_AUTHORITIES)

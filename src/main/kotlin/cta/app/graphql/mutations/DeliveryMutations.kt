@@ -73,7 +73,7 @@ class DeliveryMutations(
         // Bot protection runs before any DB work so junk traffic is rejected before it takes a
         // per-window row lock. Order: soft per-IP throttle, then Turnstile, then the flag gate.
         val clientIp = clientIpResolver.resolve()
-        if (!rateLimiter.tryAcquire(clientIp)) {
+        if (!rateLimiter.tryAcquire(clientIpResolver.rateLimitKey())) {
             throw DeliveryBookingException("Too many booking attempts. Please wait a few minutes and try again.")
         }
         turnstile.verifyOrThrow(input.turnstileToken, clientIp)
