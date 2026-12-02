@@ -19,7 +19,7 @@ import org.springframework.graphql.data.method.annotation.GraphQlExceptionHandle
 import org.springframework.graphql.data.method.annotation.MutationMapping
 import org.springframework.graphql.execution.ErrorType
 import org.springframework.stereotype.Controller
-import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.web.bind.annotation.ControllerAdvice
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -78,9 +78,14 @@ class EqualitiesMutations(
     private val sheetWriter: EqualitiesSheetWriter,
     private val publicCreateThrottle: PublicCreateThrottle,
     @Qualifier("publicEqualitiesRateLimiter") private val rateLimiter: BookingRateLimiter,
+    private val transactions: TransactionTemplate,
 ) {
+    /**
+     * Deliberately NOT @Transactional: the Google token refresh and Sheets POST (15s timeouts) and
+     * the Gmail send run with no database transaction open, so slow Google cannot hold pooled
+     * connections. Only the completion is a (short) transaction.
+     */
     @MutationMapping
-    @Transactional
     fun submitEqualities(
         @Argument data: SubmitEqualitiesInput,
     ): Boolean {
@@ -106,7 +111,13 @@ class EqualitiesMutations(
             ),
         )
 
-        val completed = deviceRequestService.completeEqualitiesStep(request)
+        // Re-read inside the transaction: a concurrent submit (or the 20-minute decline sweep) may
+        // have cleared the correlation ID while the Sheet call was in flight.
+        val completed =
+            transactions.execute {
+                val current = deviceRequests.findByCorrelationId(correlationId).toNullable() ?: throw EqualitiesRequestNotFoundException()
+                deviceRequestService.completeEqualitiesStep(current)
+            }
         logger.info("Equalities answers recorded for device request ${completed.id}")
         deviceRequestService.acknowledgeSubmission(completed)
         return true

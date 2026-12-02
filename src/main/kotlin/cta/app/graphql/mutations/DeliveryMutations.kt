@@ -117,8 +117,10 @@ class DeliveryMutations(
         // always fails open — see DeliveryService.checkBoroughDaySchedule.
         val boroughDaySchedule = delivery.checkBoroughDaySchedule(input.ctaReference, date)
         if (!boroughDaySchedule.allowed) {
+            // No borough in the message: this is a public mutation, and naming the borough for any
+            // ctaReference would let a caller map requests to boroughs.
             throw DeliveryBookingException(
-                "Deliveries to ${boroughDaySchedule.borough} are not available on ${delivery.dayOfWeekName(date)}. " +
+                "Deliveries for this request are not available on ${delivery.dayOfWeekName(date)}. " +
                     "Please choose a different day.",
             )
         }

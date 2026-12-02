@@ -38,6 +38,7 @@ import org.springframework.test.web.servlet.ResultActions
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** Stands in for the Google Sheet: records each row, or refuses while [failing]. */
@@ -47,7 +48,11 @@ class RecordingSheetWriter : EqualitiesSheetWriter {
     @Volatile
     var failing = false
 
+    /** Whether a database transaction was open at each call (the Sheet call must hold no connection). */
+    val transactionOpen = CopyOnWriteArrayList<Boolean>()
+
     override fun append(row: List<String>) {
+        transactionOpen.add(TransactionSynchronizationManager.isActualTransactionActive())
         if (failing) throw EqualitiesSheetUnavailableException()
         rows.add(row)
     }
@@ -99,6 +104,7 @@ class SubmitEqualitiesTest {
         rootLogger.addAppender(logs)
         sheetWriter.rows.clear()
         sheetWriter.failing = false
+        sheetWriter.transactionOpen.clear()
     }
 
     @AfterEach
@@ -193,6 +199,18 @@ class SubmitEqualitiesTest {
         val saved = deviceRequests.findById(request.id).get()
         assertEquals(DeviceRequestStatus.PROCESSING_EQUALITIES_DATA_COMPLETE, saved.status)
         assertNull(saved.correlationId)
+    }
+
+    @Test
+    fun `the Sheet is written with no database transaction open`() {
+        val request = waitingRequest()
+
+        submit(request.correlationId.toString(), validAnswers())
+            .andExpect(jsonPath("$.data.submitEqualities").value(true))
+
+        // The Google token refresh and Sheets POST can take 15s each; holding a pooled connection
+        // across them lets a handful of slow submits stall the whole API.
+        assertEquals(listOf(false), sheetWriter.transactionOpen.toList())
     }
 
     @Test

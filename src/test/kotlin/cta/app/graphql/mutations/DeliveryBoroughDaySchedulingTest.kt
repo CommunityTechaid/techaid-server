@@ -189,7 +189,7 @@ class DeliveryBoroughDaySchedulingTest {
             .andExpect(status().isOk)
             .andExpect(
                 jsonPath("$.errors[0].message")
-                    .value("Deliveries to Southwark are not available on $dayName. Please choose a different day."),
+                    .value("Deliveries for this request are not available on $dayName. Please choose a different day."),
             )
     }
 
