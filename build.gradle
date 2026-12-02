@@ -8,7 +8,7 @@ buildscript {
          */
         kotlinVersion = '2.4.21' //Updated Oct. 2026 (was 2.3.21). Ahead of the Boot 4.1 BOM (2.3.21) - see ext['kotlin.version']
         // Versions @ https://github.com/spring-projects/spring-boot/releases
-        springBootVersion = '4.1.2' //Updated Oct. 2026 (was 4.1.1): Tomcat 11.0.27, Jackson 3.1.7 / 2.21.7 for CVEs
+        springBootVersion = '4.2.0' //Updated Dec. 2026 (was 4.1.2): Tomcat 11.0.29+ for CVEs (ops-private #58-#65)
 
         graphQLVersion = '5.7.3'
     }
@@ -26,7 +26,7 @@ buildscript {
 }
 
 plugins {
-    id 'org.springframework.boot' version '4.1.2'
+    id 'org.springframework.boot' version '4.2.0'
     id 'io.spring.dependency-management' version '1.1.7'
     id 'org.jetbrains.kotlin.jvm' version '2.4.21'
     id 'org.jetbrains.kotlin.plugin.spring' version '2.4.21'
@@ -95,12 +95,12 @@ ext['kotlin.version'] = '2.4.20'
 ext['flyway.version'] = '12.11.0'
 
 /*
- * OpenTelemetry: the Boot 4.1 BOM manages 1.62.0, inside the range of a published advisory
- * (fixed in 1.67.0). Overriding the BOM property moves opentelemetry-api and
- * opentelemetry-context together. OpenTelemetryVersionTest fails if this is lost. Remove it once
- * the Boot BOM manages 1.67.0 or newer.
+ * Embedded Tomcat: the Boot 4.2.0 BOM still manages 11.0.27, which the daily image scan flags
+ * (ops-private #58-#65, fixed in 11.0.29). Overriding the BOM property moves every
+ * org.apache.tomcat.embed artifact together. TomcatVersionTest fails if this is lost. Remove it
+ * once the Boot BOM manages 11.0.29 or newer.
  */
-ext['opentelemetry.version'] = '1.67.0'
+ext['tomcat.version'] = '11.0.29'
 
 repositories {
     mavenCentral()
@@ -187,7 +187,7 @@ dependencies {
 
     // OTel API at runtime so app code can enrich the current span. The
     // Application Insights Java agent instruments the calls via bytecode.
-    implementation 'io.opentelemetry:opentelemetry-api' // version from ext['opentelemetry.version'] above, matched to opentelemetry-context
+    implementation 'io.opentelemetry:opentelemetry-api' // version from the Spring Boot BOM, matched to opentelemetry-context
 
      /* Security */
     implementation 'org.springframework.boot:spring-boot-starter-security'

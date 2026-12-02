@@ -172,7 +172,7 @@ private class RefExtendedError(
     private val delegate: GraphQLError,
     private val ref: String,
 ) : GraphQLError {
-    override fun getMessage(): String? = delegate.message
+    override fun getMessage(): String = delegate.message
 
     override fun getLocations() = delegate.locations
 
@@ -180,10 +180,10 @@ private class RefExtendedError(
 
     override fun getPath(): List<Any>? = delegate.path
 
-    override fun getExtensions(): Map<String, Any?> = (delegate.extensions ?: emptyMap()) + (REF_EXTENSION to ref)
+    override fun getExtensions(): Map<String, Any> = (delegate.extensions ?: emptyMap()) + (REF_EXTENSION to ref)
 
-    override fun toSpecification(): Map<String, Any?> {
-        val specification = LinkedHashMap<String, Any?>(delegate.toSpecification())
+    override fun toSpecification(): Map<String, Any> {
+        val specification = LinkedHashMap<String, Any>(delegate.toSpecification())
         val extensions = LinkedHashMap<Any?, Any?>((specification["extensions"] as? Map<*, *>).orEmpty())
         extensions[REF_EXTENSION] = ref
         specification["extensions"] = extensions

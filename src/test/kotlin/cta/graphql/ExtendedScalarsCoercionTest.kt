@@ -93,7 +93,7 @@ class ExtendedScalarsCoercionTest {
     ): Map<String, Any?> {
         val result = run(query, variables)
         assertTrue(result.errors.isEmpty(), "unexpected errors: ${result.errors}")
-        return result.getData()
+        return result.getData<Map<String, Any?>>()!!
     }
 
     @Test
@@ -109,7 +109,7 @@ class ExtendedScalarsCoercionTest {
         val result = run("query(\$v: Long) { echoLong(v: \$v) }", mapOf("v" to "123"))
         // Observed on 19.0: the string is parsed as a number and ACCEPTED.
         assertTrue(result.errors.isEmpty(), "string Long variable: ${result.errors}")
-        assertEquals(123L, result.getData<Map<String, Any?>>()["echoLong"])
+        assertEquals(123L, result.getData<Map<String, Any?>>()!!["echoLong"])
     }
 
     @Test
@@ -123,7 +123,7 @@ class ExtendedScalarsCoercionTest {
         val result = run("{ echoLong(v: \"123\") }")
         // Observed on 19.0: a quoted string literal is ACCEPTED and parsed as a number, like the variable.
         assertTrue(result.errors.isEmpty(), "errors: ${result.errors}")
-        assertEquals(123L, result.getData<Map<String, Any?>>()["echoLong"])
+        assertEquals(123L, result.getData<Map<String, Any?>>()!!["echoLong"])
     }
 
     @Test
@@ -150,7 +150,7 @@ class ExtendedScalarsCoercionTest {
         val result = run("{ stringLong }")
         // Observed on 19.0: serialising the String "123" succeeds and yields the Long 123.
         assertTrue(result.errors.isEmpty(), "errors: ${result.errors}")
-        assertEquals(123L, result.getData<Map<String, Any?>>()["stringLong"])
+        assertEquals(123L, result.getData<Map<String, Any?>>()!!["stringLong"])
     }
 
     @Test
