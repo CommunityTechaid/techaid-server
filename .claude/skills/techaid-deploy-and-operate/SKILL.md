@@ -85,9 +85,9 @@ Key facts:
   `version` in `build.gradle` (marker comment `// x-release-please-version`) and
   `CHANGELOG.md` from Conventional Commit messages. Merging that PR creates the `v<x.y.z>`
   tag. See **techaid-change-control** for commit-message conventions.
-- The image embeds the git SHA: `ci.yml` passes `GIT_COMMIT` as a build arg → `Dockerfile`
-  runs Gradle with `-PgitCommit=…` → `build.gradle` `springBoot.buildInfo` publishes it →
-  readable at `/actuator/info` (see §5).
+- The image embeds the git SHA: `ci.yml`'s build job runs `./gradlew bootJar -PgitCommit=…` on
+  the runner (the `Dockerfile` only packages that jar) → `build.gradle` `springBoot.buildInfo`
+  publishes it → readable at `/actuator/info` (see §5).
 
 ## 2. What runs where (topology)
 

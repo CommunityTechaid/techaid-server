@@ -34,4 +34,6 @@ Dockerfile
 # Temporary files
 /logs/
 
-
+### Build output: the image only needs the jar (see Dockerfile) ###
+build/
+!build/libs/

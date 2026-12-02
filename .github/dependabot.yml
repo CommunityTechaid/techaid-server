@@ -96,9 +96,9 @@ updates:
         update-types:
           - version-update:semver-major
 
-  # The runtime image and the build image are both pinned in the Dockerfile, as is the
-  # Application Insights agent version - but that last one is a plain ARG, so Dependabot cannot
-  # see it. It still needs bumping by hand.
+  # The runtime image and the agent-download image are pinned in the Dockerfile (the jar is built
+  # on the CI runner, not in Docker), as is the Application Insights agent version - but that last
+  # one is a plain ARG, so Dependabot cannot see it. It still needs bumping by hand.
   - package-ecosystem: docker
     directory: "/"
     schedule:
@@ -111,9 +111,8 @@ updates:
     commit-message:
       prefix: "chore(docker)"
     ignore:
-      # A base-image major is a JDK or Gradle migration: the runtime image has to match the
-      # bytecode target in build.gradle, and the build image has to match the Gradle wrapper.
-      # Both are tracked work.
+      # A base-image major is a JDK migration: the runtime image has to match the bytecode
+      # target in build.gradle. That is tracked work.
       - dependency-name: "*"
         update-types:
           - version-update:semver-major
