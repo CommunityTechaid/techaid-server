@@ -6,7 +6,7 @@ buildscript {
          * More likely to be limited by the version of the all-open plugin @
          * https://mvnrepository.com/artifact/org.jetbrains.kotlin/kotlin-maven-allopen
          */
-        kotlinVersion = '2.4.21' //Updated Oct. 2026 (was 2.3.21). Ahead of the Boot 4.1 BOM (2.3.21) - see ext['kotlin.version']
+        kotlinVersion = '2.4.21' //Updated Oct. 2026 (was 2.3.21). Matches the Boot 4.2.0 BOM (no ext['kotlin.version'] override - see the note below)
         // Versions @ https://github.com/spring-projects/spring-boot/releases
         springBootVersion = '4.2.0' //Updated Dec. 2026 (was 4.1.2): Tomcat 11.0.29+ for CVEs (ops-private #58-#65)
 
@@ -74,16 +74,14 @@ java { sourceCompatibility = JavaVersion.VERSION_17 }
 ext['postgresql.version'] = '42.7.14'
 
 /*
- * `kotlinVersion` above governs the COMPILER (the Gradle plugin and the allopen/noarg
- * classpath). `kotlin-stdlib` and `kotlin-reflect` are a separate thing: they are managed by
- * the Spring Boot BOM, which pins 2.1.x under Boot 3.4.4. Bumping the plugin alone leaves the
- * runtime libraries behind the compiler and yields "runtime JAR files have version 2.1 which
- * is older than compiler 2.2". Keep this in step with `kotlinVersion`.
- *
- * The Boot 4.1 BOM manages 2.3.21, so at the Boot bump this override and `kotlinVersion` move
- * together - or this line is removed and the BOM is allowed to win.
+ * No ext['kotlin.version'] override: the Boot 4.2.0 BOM manages Kotlin 2.4.21, the same as
+ * `kotlinVersion` above. `kotlinVersion` governs the COMPILER (the Gradle plugin and the
+ * allopen/noarg classpath); the BOM governs kotlin-reflect (the Kotlin plugin aligns
+ * kotlin-stdlib to the compiler, but not kotlin-reflect). The old 2.4.20 override, left behind
+ * when the compiler moved to 2.4.21, shipped kotlin-reflect 2.4.20 next to stdlib 2.4.21.
+ * If `kotlinVersion` moves ahead of the BOM again, add the override back at the same version.
+ * KotlinRuntimeVersionTest fails while the two disagree.
  */
-ext['kotlin.version'] = '2.4.20'
 
 /*
  * Flyway: the Boot 4.1 BOM manages 12.4.0; this takes the newest 12.x, which is also what the
@@ -136,6 +134,9 @@ test {
     // application.yml and both landed at the classpath root, so Spring only ever saw the
     // test one and no test ran against the config that ships (issue #105).
     systemProperty 'spring.profiles.active', 'test'
+
+    // KotlinRuntimeVersionTest compares the kotlin-stdlib on the classpath with this.
+    systemProperty 'kotlin.compiler.version', kotlinVersion
 
     testLogging {
         events "PASSED", "FAILED", "SKIPPED"
