@@ -87,8 +87,17 @@ boolean combinators are deliberately absent for the same reason - see ExactTextC
 """
 input ReferringOrganisationContactPublicWhereInput{
     email: ExactTextComparison!
-    referringOrganisation: ReferringOrganisationWhereInput
+    referringOrganisation: ReferringOrganisationContactPublicOrganisationInput
     archived: BooleanComparison
+}
+
+"""
+The only organisation filter the anonymous lookup takes: which organisation the address belongs to.
+Not the staff ReferringOrganisationWhereInput, which would let a caller who knows one referee's
+address probe that organisation's other fields.
+"""
+input ReferringOrganisationContactPublicOrganisationInput{
+    id: LongComparison
 }
 
 type ReferringOrganisationContactPublic{

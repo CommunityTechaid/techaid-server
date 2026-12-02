@@ -70,7 +70,7 @@ class ReferringOrganisationContactWhereInput(
  */
 data class ReferringOrganisationContactPublicWhereInput(
     var email: ExactTextComparison? = null,
-    var referringOrganisation: ReferringOrganisationWhereInput? = null,
+    var referringOrganisation: ReferringOrganisationContactPublicOrganisationInput? = null,
     var archived: BooleanComparison? = null,
 ) {
     fun build(entity: QReferringOrganisationContact = QReferringOrganisationContact.referringOrganisationContact): BooleanBuilder {
@@ -79,8 +79,13 @@ data class ReferringOrganisationContactPublicWhereInput(
         // match nothing rather than returning the table.
         val emailFilter = email ?: ExactTextComparison()
         builder.and(emailFilter.build(entity.email))
-        referringOrganisation?.let { builder.and(it.build(entity.referringOrganisation)) }
+        referringOrganisation?.id?.let { builder.and(it.build(entity.referringOrganisation.id)) }
         archived?.let { builder.and(it.build(entity.archived)) }
         return builder
     }
 }
+
+/** The organisation id only; see the SDL for why the staff filter is not accepted here. */
+data class ReferringOrganisationContactPublicOrganisationInput(
+    var id: LongComparison? = null,
+)

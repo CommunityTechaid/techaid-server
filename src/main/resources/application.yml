@@ -90,7 +90,6 @@ public-lookup:
 
 server:
   port: ${PORT:8080}
-  max-http-header-size: 50MB
   tomcat:
     max-http-form-post-size: 50MB
   forward-headers-strategy: NATIVE

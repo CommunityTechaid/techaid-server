@@ -67,4 +67,33 @@ class ClientIpResolverTest {
         RequestContextHolder.resetRequestAttributes()
         assertEquals("unknown", resolver.resolve())
     }
+
+    /**
+     * The rate limiters key on [ClientIpResolver.rateLimitKey]. A single IPv6 subscriber is
+     * normally handed a whole /64, so keying on the full address let one caller mint a fresh
+     * bucket per request and fill the limiter's 10,000-key cap, locking out every new public
+     * caller (2026-12-01 attack-surface review, finding N1).
+     */
+    @Test
+    fun `rate-limit key groups IPv6 callers by their 64-bit prefix`() {
+        assertEquals("2001:db8:1:2::/64", ClientIpResolver.rateLimitKeyFor("2001:db8:1:2:aaaa:bbbb:cccc:dddd"))
+        assertEquals(
+            ClientIpResolver.rateLimitKeyFor("2001:db8:1:2::1"),
+            ClientIpResolver.rateLimitKeyFor("2001:db8:1:2:ffff::9"),
+        )
+        assertEquals("2001:db8:1:3::/64", ClientIpResolver.rateLimitKeyFor("2001:db8:1:3::1"))
+    }
+
+    @Test
+    fun `rate-limit key leaves IPv4 and non-addresses as they are`() {
+        assertEquals("203.0.113.5", ClientIpResolver.rateLimitKeyFor("203.0.113.5"))
+        assertEquals("unknown", ClientIpResolver.rateLimitKeyFor("unknown"))
+        assertEquals("not:an:address", ClientIpResolver.rateLimitKeyFor("not:an:address"))
+    }
+
+    @Test
+    fun `rate-limit key for a request uses the Cloudflare-forwarded address`() {
+        resolveFor(peer = "2a06:98c0:3600::103", cfConnectingIp = "2001:db8:aa:bb:1:2:3:4")
+        assertEquals("2001:db8:aa:bb::/64", resolver.rateLimitKey())
+    }
 }

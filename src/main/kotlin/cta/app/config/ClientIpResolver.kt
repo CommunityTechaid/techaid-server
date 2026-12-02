@@ -1,9 +1,11 @@
 package cta.app.config
 
+import com.google.common.net.InetAddresses
 import org.springframework.security.web.util.matcher.IpAddressMatcher
 import org.springframework.stereotype.Component
 import org.springframework.web.context.request.RequestContextHolder
 import org.springframework.web.context.request.ServletRequestAttributes
+import java.net.Inet6Address
 
 /**
  * Resolves the originating client IP for the current request, for use as a rate-limit key.
@@ -36,6 +38,14 @@ class ClientIpResolver {
         return peer
     }
 
+    /**
+     * The key the public rate limiters count against: [resolve], with IPv6 callers grouped by
+     * their /64. One IPv6 subscriber is normally handed a whole /64, so keying on the full address
+     * let a single caller take a fresh bucket per request and fill a limiter's key cap. Turnstile
+     * still gets the exact address from [resolve].
+     */
+    fun rateLimitKey(): String = rateLimitKeyFor(resolve())
+
     private fun isCloudflare(address: String): Boolean =
         CLOUDFLARE_MATCHERS.any {
             try {
@@ -47,6 +57,16 @@ class ClientIpResolver {
         }
 
     companion object {
+        /** IPv6 literals become their /64 prefix; anything else is returned unchanged. */
+        fun rateLimitKeyFor(address: String): String {
+            // InetAddresses never does a DNS lookup, unlike InetAddress.getByName.
+            if (!InetAddresses.isInetAddress(address)) return address
+            val parsed = InetAddresses.forString(address)
+            if (parsed !is Inet6Address) return address
+            val prefix = parsed.address.copyOf().also { it.fill(0, 8, 16) }
+            return InetAddresses.toAddrString(Inet6Address.getByAddress(null, prefix, null)) + "/64"
+        }
+
         /**
          * Cloudflare's published edge ranges, fetched 2026-10-24 from
          * https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6.
