@@ -64,36 +64,46 @@ A finding is **CONFIRMED** only when a failing test shows it (see `techaid-valid
 schema-shape issues need a GraphQL-level test, not a controller-method test). Otherwise it is
 **STATIC**. Gates that change non-default or intended behaviour go to Tony; do not merge them.
 
-## Baseline: 2026-10-24 (static; statuses updated end of day, dev at 5.0.3-pre; prod 5.0.2 has only A + Tomcat/Jackson)
+## Baseline: 2026-12-01 (static; dev at 6.2.1, c2d9bdf; statuses updated 2026-12-02 for dev after #400)
 
 Re-runs should report changes against this table, then update it.
+
+**This repo is public. Open (unfixed) findings, their evidence and config-interaction detail do
+NOT go in this file.** They live in a private ops-private issue (the current one is linked from
+the latest review). This table keeps public roots, fixed rows and already-public status text only.
+When an open finding is fixed, add it here as a FIXED row.
 
 **Public roots (intended):** `buildInfo`, `adminConfig`, `featureFlagsPublic` (returns *all*
 flags), `boroughAvailabilityPublic`, `requestCount` (null unless authenticated),
 `referringOrganisationsPublic` (anonymous: name `_contains` of 3+ chars only, max 50 results,
 per-IP throttled 60/10 min; staff exempt, #352), `referringOrganisationContactsPublic` (exact email,
-max 10; the old 2,387-name enumeration is fixed), `deliveryAvailabilityPublic`,
-`deliveryBookingEligibilityPublic`, `submitDeliveryBookingPublic`, `createDeviceRequest`
-(returns `DeviceRequestPublic`, per-IP throttled), `post` (published only for callers without
+max 10, org filter id-only since #400) with nested public fields `requestLimitStatus` (#336) and
+`membershipAllowance`, `deliveryAvailabilityPublic`, `deliveryBookingEligibilityPublic`,
+`submitDeliveryBookingPublic`, `createDeviceRequest` (returns `DeviceRequestPublic`, per-IP
+throttled), `submitEqualities` (anonymous, scoped to one request, per-IP throttled; not gated on
+the `native-equalities-form` flag, by design), `post` (published only for callers without
 `read:content`); `createReferringOrganisationContact` is STAFF-ONLY since #303 (the public form
 routes unknown referees to Typeform); HTTP `/`, `/actuator/health|info`, `/typeform/hook`
-(HMAC, constant-time), `/login` (vestigial formLogin, no template). Introspection is off
-(`GraphQlIntrospectionDisabledTest`).
+(HMAC, constant-time), `/login` 404 unless `AUTH_FORM_LOGIN_ENABLED=true` (#386). Introspection
+is off (`GraphQlIntrospectionDisabledTest`).
 
 | # | Sev | Finding | Status |
 |---|---|---|---|
 | A | Critical | Public create mutations returned full entities, so nested selection reached other referees' PII and staff notes anonymously. Fixed by narrow return types (`ReferringOrganisationContactPublic`, `DeviceRequestPublic`) and an auth gate on `ReferringOrganisationContact.notes`; pinned by `PublicMutationReturnShapeTest`. **Lesson:** a top-level auth test cannot see nested reach; every public root needs a nested-selection test. | FIXED in prod 5.0.2 (#290), 2026-10-24 |
-| B | High | Public write paths had no throttle; device-offer rules (adminConfig ∩ borough matrix) are enforced only in the browser; `borough` is client-chosen. | Throttle FIXED on dev (#300: 20 device requests / 10 contacts per IP per hour, staff exempt). Server-side offer rules: ACCEPTED RISK, decided 2026-10-24 (#302 closed): out-of-offer requests are caught at fulfilment and the referee is known; no second copy of the borough list. Do not re-raise. |
+| B | High | Public write paths had no throttle; device-offer rules (adminConfig ∩ borough matrix) were enforced only in the browser. | Throttle FIXED (#300). Server-side offer enforcement FIXED on dev (#367/#369). |
 | C | Medium | Booking rate limiter keyed on `CF-Connecting-IP`, attacker-set at the origin FQDN; limiter map unbounded. | FIXED on dev (#295): header trusted only from Cloudflare peer ranges, map pruned and capped. Residual: unverified whether ACA ingress appends or replaces a client `X-Forwarded-For`; restricting ingress to Cloudflare ranges would close it and the origin bypass. |
 | D | Medium | No GraphQL cost limit (depth 15 only): aliasing an expensive public field = targeted DoS. | FIXED on dev (#297): ≤20 root fields, complexity ≤300, parser maxTokens 1000, sized at 4-5x the largest real dashboard document. Note: complexity counts a named fragment once however often it is spread; the root-field cap is what bounds repeated resolvers. `deliveryAvailabilityPublic` still un-throttled. |
-| E | Low | `post` served drafts; public `orderBy` accepted any property path (QueryDSL CVE-2024-49203 was NOT reachable: Spring Data validates sort paths); `GraphQlTelemetryInterceptor` logs all variables (PII) on error; Turnstile fails open on network error. | Drafts FIXED (#301), public orderBy allow-listed (#299). OPEN: variable logging, Turnstile fail-open, authenticated orderBy not allow-listed (low value: injection unreachable). |
-| F | Low | `server.max-http-header-size: 50MB` is inert under Boot 4.1 (deprecated name). Renaming it would make 50MB live; don't. | STATIC |
+| E | Low | `post` served drafts; public `orderBy` accepted any property path (QueryDSL CVE-2024-49203 was NOT reachable: Spring Data validates sort paths); `GraphQlTelemetryInterceptor` logs all variables (PII) on error; Turnstile fails open on network error. | Drafts FIXED (#301), public orderBy allow-listed (#299), `submitEqualities` variables redacted (#383). OPEN: variable logging for other operations, Turnstile fail-open, authenticated orderBy not allow-listed (low value: injection unreachable). |
+| F | Low | `server.max-http-header-size: 50MB` was inert under Boot 4.1 (deprecated name). | FIXED on dev (#400): removed; prod has always run the 8KB default. Pinned by `ServerConfigBindingTest`. |
+| G | Medium | Rate-limiter keys used the full client address, so IPv6 callers were not grouped. | FIXED on dev (#400): IPv6 keyed by /64 (`ClientIpResolver.rateLimitKey()`). |
+| H | Medium | `referringOrganisationContactsPublic` accepted the full admin organisation filter. | FIXED on dev (#400): org filter is id-only (`ReferringOrganisationContactPublicOrganisationInput`). |
 
 **Config interactions:** `DELIVERY_BOOKING_ENFORCE_FLAG=false` (default) makes the
 delivery-booking flag frontend-only. `TURNSTILE_ENABLED` defaults false. The `local` profile
 exposes all actuator endpoints anonymously (safe only while prod never activates `local`).
 `X-Auth-Admin-Secret` does NOT fail open (blank rejected in code and at startup; constant-time
-compare), but there is no attempt throttling.
+compare), but there is no attempt throttling. Further interactions found 2026-12-01 are in the
+private record.
 
 **Not determined statically:** prod values of the env vars above; ACA ingress body-size/IP
 restrictions; graphql-java parser token defaults for the resolved version.
