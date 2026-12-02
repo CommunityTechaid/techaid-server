@@ -120,18 +120,24 @@ class TaskAlertServiceTest {
     @Test
     fun `returns every rule in order even at zero, with the contract fields`() {
         val result = service.alertsFor(all)
-        assertThat(result.map { it.key }).containsExactly("PREP_DUE", "INCOMPLETE_COLLECTION_DELIVERY", "READY_NOT_BOOKED")
+        assertThat(
+            result.map { it.key },
+        ).containsExactly("PREP_DUE", "PREPPED_FEWER_DEVICES", "INCOMPLETE_COLLECTION_DELIVERY", "READY_NOT_BOOKED")
         val prep = result[0]
         assertThat(prep.windowStart).isEqualTo(now)
         assertThat(prep.windowEnd).isEqualTo(Instant.parse("2026-12-11T17:00:00Z"))
         assertThat(prep.thresholdDays).isNull()
         assertThat(prep.cutoff).isNull()
-        val incomplete = result[1]
+        val fewer = result[1]
+        assertThat(fewer.windowStart).isEqualTo(now)
+        assertThat(fewer.windowEnd).isEqualTo(prep.windowEnd)
+        assertThat(fewer.unassignedCount).isNull()
+        val incomplete = result[2]
         assertThat(incomplete.thresholdDays).isEqualTo(7)
         assertThat(incomplete.cutoff).isEqualTo(now.minus(7, ChronoUnit.DAYS))
         assertThat(incomplete.windowEnd).isNull()
         assertThat(incomplete.unassignedCount).isNull()
-        val ready = result[2]
+        val ready = result[3]
         assertThat(ready.thresholdDays).isEqualTo(21)
         assertThat(ready.cutoff).isEqualTo(now.minus(21, ChronoUnit.DAYS))
     }
@@ -153,6 +159,21 @@ class TaskAlertServiceTest {
         assertThat(after.count - before.count).isEqualTo(3)
         // The 2-laptop request and the boundary one (1 laptop) have no kits; the third is fully assigned.
         assertThat(after.unassignedCount!! - before.unassignedCount!!).isEqualTo(2)
+    }
+
+    @Test
+    fun `PREPPED_FEWER_DEVICES counts prepped requests in the prep window with fewer kits than devices requested`() {
+        val before = alerts().getValue("PREPPED_FEWER_DEVICES").count
+        val soon = Instant.parse("2026-12-03T10:00:00Z")
+        request(arranged, collectionDate = soon, prepped = true, laptops = 2, kitCount = 1) // in: 1 of 2
+        request(arranged, collectionDate = now, prepped = true, laptops = 1) // in: boundary, none assigned
+        request(arranged, collectionDate = soon, prepped = true, laptops = 2, kitCount = 2) // out: fully assigned
+        request(arranged, collectionDate = soon, prepped = true, laptops = 1, kitCount = 2) // out: more than requested
+        request(arranged, collectionDate = soon, prepped = false, laptops = 2) // out: not prepped (PREP_DUE's job)
+        request(arranged, collectionDate = Instant.parse("2026-12-11T17:00:00Z"), prepped = true, laptops = 2) // out: window end
+        request(arranged, collectionDate = now.minusSeconds(1), prepped = true, laptops = 2) // out: already past
+        request(DeviceRequestStatus.NEW, collectionDate = soon, prepped = true, laptops = 2) // out: wrong status
+        assertThat(alerts().getValue("PREPPED_FEWER_DEVICES").count - before).isEqualTo(2)
     }
 
     @Test
@@ -183,7 +204,7 @@ class TaskAlertServiceTest {
     fun `audiences are enforced per rule`() {
         assertThat(service.alertsFor(listOf("read:requests")).map { it.key }).containsExactly("PREP_DUE")
         assertThat(service.alertsFor(listOf("write:referees")).map { it.key })
-            .containsExactly("INCOMPLETE_COLLECTION_DELIVERY", "READY_NOT_BOOKED")
+            .containsExactly("PREPPED_FEWER_DEVICES", "INCOMPLETE_COLLECTION_DELIVERY", "READY_NOT_BOOKED")
         assertThat(service.alertsFor(emptyList())).isEmpty()
     }
 
@@ -218,8 +239,8 @@ class TaskAlertServiceTest {
 
         val admin = gql(listOf("app:admin"))["data"]["taskAlerts"]
         assertThat((0 until admin.size()).map { admin[it]["key"].asString() })
-            .containsExactly("PREP_DUE", "INCOMPLETE_COLLECTION_DELIVERY", "READY_NOT_BOOKED")
-        assertThat(admin[1]["thresholdDays"].asInt()).isEqualTo(7)
+            .containsExactly("PREP_DUE", "PREPPED_FEWER_DEVICES", "INCOMPLETE_COLLECTION_DELIVERY", "READY_NOT_BOOKED")
+        assertThat(admin[2]["thresholdDays"].asInt()).isEqualTo(7)
 
         val anonymous = gql(null)
         assertThat(anonymous["errors"]).isNull()

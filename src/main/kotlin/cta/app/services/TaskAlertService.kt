@@ -57,16 +57,21 @@ enum class TaskAlertKey(
         "Requests with a collection or delivery booked from now until Friday next week that are not yet marked as prepped.",
         false,
     ),
+
+    /** Same window as PREP_DUE, but requests already marked prepped with fewer kits than devices requested. */
+    PREPPED_FEWER_DEVICES(
+        "Requests with fewer devices than expected",
+        "Requests marked as prepped but with fewer devices assigned than expected",
+        true,
+    ),
     INCOMPLETE_COLLECTION_DELIVERY(
         "Incomplete collection/deliveries",
-        "Requests still marked as arranged more than ${TaskAlertRules.INCOMPLETE_COLLECTION_DELIVERY_DAYS} days after their " +
-            "collection or delivery date. Did it happen? Update the request.",
+        "Collection/Delivery date was more than ${TaskAlertRules.INCOMPLETE_COLLECTION_DELIVERY_DAYS} days ago, please review.",
         true,
     ),
     READY_NOT_BOOKED(
         "Ready, not booked",
-        "Requests that completed their equalities data more than ${TaskAlertRules.READY_NOT_BOOKED_DAYS} days ago and " +
-            "still have no collection or delivery booked.",
+        "Requests more than ${TaskAlertRules.READY_NOT_BOOKED_DAYS} days old that have not booked collection/delivery",
         true,
     ),
 }
@@ -135,14 +140,24 @@ class TaskAlertService(
     }
 
     @Transactional(readOnly = true)
-    fun prepDueRequests(now: Instant = clock.instant()): List<PrepDueRequest> {
+    fun prepDueRequests(now: Instant = clock.instant()): List<PrepDueRequest> = arrangedInPrepWindow(now, prepped = false)
+
+    /** Arranged, prepped, in the prep window, and fewer kits assigned than devices requested. */
+    @Transactional(readOnly = true)
+    fun preppedFewerDevicesRequests(now: Instant = clock.instant()): List<PrepDueRequest> =
+        arrangedInPrepWindow(now, prepped = true).filter { it.unassigned }
+
+    private fun arrangedInPrepWindow(
+        now: Instant,
+        prepped: Boolean,
+    ): List<PrepDueRequest> {
         val d = QDeviceRequest.deviceRequest
         val windowEnd = TaskAlertRules.prepWindowEnd(now)
         return deviceRequests
             .findAll(
                 d.status
                     .eq(DeviceRequestStatus.PROCESSING_COLLECTION_DELIVERY_ARRANGED)
-                    .and(d.isPrepped.isFalse)
+                    .and(d.isPrepped.eq(prepped))
                     .and(d.collectionDate.goe(now))
                     .and(d.collectionDate.lt(windowEnd)),
                 d.collectionDate.asc(),
@@ -163,6 +178,15 @@ class TaskAlertService(
                     windowStart = now,
                     windowEnd = TaskAlertRules.prepWindowEnd(now),
                     unassignedCount = due.count { it.unassigned },
+                )
+            }
+
+            TaskAlertKey.PREPPED_FEWER_DEVICES -> {
+                TaskAlert(
+                    key = key.name,
+                    count = preppedFewerDevicesRequests(now).size,
+                    windowStart = now,
+                    windowEnd = TaskAlertRules.prepWindowEnd(now),
                 )
             }
 

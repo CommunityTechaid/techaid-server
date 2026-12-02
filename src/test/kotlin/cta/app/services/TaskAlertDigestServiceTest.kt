@@ -155,20 +155,26 @@ class TaskAlertDigestServiceTest {
     }
 
     @Test
-    fun `renders the counts, the prep table with dashboard links, UK times and the subject`() {
-        val r = prepRequest("2026-06-03T09:00:00Z") // in the past for the fixed clock: must NOT be listed
-        val winter = prepRequest("2026-12-03T14:30:00Z")
+    fun `renders the four counts in order with no request list, and the subject`() {
+        val listed = prepRequest("2026-12-03T14:30:00Z")
 
         val rendered = digest.render()
 
         assertThat(rendered.subject).startsWith("TaDa weekly: ").endsWith(" to prep by Fri 11 Dec")
-        assertThat(rendered.html)
-            .contains("To prep", "Incomplete collection/deliveries", "Ready, not booked")
-            .contains("https://app.communitytechaid.org.uk/dashboard/device-requests/${winter.id}")
-            .contains("Thu 3 Dec, 14:30")
-            .contains("Delivery")
-            .contains("0 / 2")
-            .doesNotContain("/dashboard/device-requests/${r.id}\"")
+        val html = rendered.html
+        assertThat(html).contains("TaDa weekly request alerts", "https://app.communitytechaid.org.uk/dashboard\"")
+        val titles =
+            listOf(
+                "To prep",
+                "Requests with fewer devices than expected",
+                "Incomplete collection/deliveries",
+                "Ready, not booked",
+            )
+        assertThat(titles.map { html.indexOf("<b>$it</b>") }).allMatch { it >= 0 }.isSorted()
+        assertThat(html)
+            .contains("Collection/Delivery date was more than 7 days ago, please review.")
+            .contains("Requests more than 21 days old that have not booked collection/delivery")
+            .doesNotContain("/dashboard/device-requests/${listed.id}")
     }
 
     @Test

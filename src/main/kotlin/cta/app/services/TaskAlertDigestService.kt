@@ -9,7 +9,6 @@ import org.springframework.stereotype.Service
 import org.thymeleaf.TemplateEngine
 import org.thymeleaf.context.Context
 import java.time.Clock
-import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -38,16 +37,6 @@ class TaskAlertDigestService(
     private val clock: Clock,
     @Value("\${app.dashboard-url}") private val dashboardUrl: String,
 ) {
-    data class Row(
-        val id: Long,
-        val url: String,
-        val when_: String,
-        val method: String,
-        val requested: Int,
-        val assigned: Int,
-        val unassigned: Boolean,
-    )
-
     /** The scheduled send: only when the admin toggle is on. */
     fun sendScheduled(): Boolean = send(ignoreEnabledToggle = false)
 
@@ -84,29 +73,11 @@ class TaskAlertDigestService(
         return true
     }
 
+    /** Counts only (ops manager, 2 Dec 2026): no per-request list, so the email stays a short weekly nudge. */
     fun render(): TaskAlertDigest {
         val now = clock.instant()
         val alerts = taskAlerts.allAlerts()
-        val prep = taskAlerts.prepDueRequests(now)
-        val windowEnd = TaskAlertRules.prepWindowEnd(now)
-        val deadline = DAY_MONTH.format(windowEnd.atZone(TaskAlertRules.ZONE))
-        val base = dashboardUrl.trimEnd('/')
-        val rows =
-            prep.map {
-                Row(
-                    id = it.request.id,
-                    url = "$base/dashboard/device-requests/${it.request.id}",
-                    when_ = it.request.collectionDate?.let { at -> DATE_TIME.format(at.atZone(TaskAlertRules.ZONE)) } ?: "",
-                    method =
-                        it.request.collectionMethod
-                            ?.name
-                            ?.lowercase()
-                            ?.replaceFirstChar { c -> c.uppercase() } ?: "",
-                    requested = it.requested,
-                    assigned = it.assigned,
-                    unassigned = it.unassigned,
-                )
-            }
+        val deadline = DAY_MONTH.format(TaskAlertRules.prepWindowEnd(now).atZone(TaskAlertRules.ZONE))
         val context =
             Context(Locale.UK).apply {
                 setVariable(
@@ -116,24 +87,19 @@ class TaskAlertDigestService(
                         mapOf("title" to key.title, "explanation" to key.explanation, "count" to it.count)
                     },
                 )
-                setVariable("rows", rows)
-                setVariable("deadline", deadline)
-                setVariable("listUrl", "$base/dashboard/device-requests")
+                setVariable("dashboardUrl", dashboardUrl.trimEnd('/') + "/dashboard")
             }
-        val n = rows.size
-        val subject = "TaDa weekly: ${if (n == 0) {
-            "no requests"
-        } else if (n == 1) {
-            "1 request"
-        } else {
-            "$n requests"
+        val n = alerts.first { it.key == TaskAlertKey.PREP_DUE.name }.count
+        val subject = "TaDa weekly: ${when (n) {
+            0 -> "no requests"
+            1 -> "1 request"
+            else -> "$n requests"
         }} to prep by $deadline"
         return TaskAlertDigest(subject, templateEngine.process("email/task-alert-digest", context))
     }
 
     companion object {
         private val DAY_MONTH: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)
-        private val DATE_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", Locale.UK)
 
         /** Splits a comma/semicolon/whitespace separated list, dropping blanks and invalid addresses. */
         fun parseRecipients(raw: String): List<String> =
