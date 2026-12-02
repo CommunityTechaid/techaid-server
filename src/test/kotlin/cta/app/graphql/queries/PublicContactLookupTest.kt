@@ -113,6 +113,29 @@ class PublicContactLookupTest {
         )
     }
 
+    /**
+     * The organisation half of the filter used to be the full staff ReferringOrganisationWhereInput,
+     * so a caller holding one referee address could probe that organisation's name, website, tier
+     * and dates, with AND/OR/NOT, one yes/no answer at a time (2026-12-01 attack-surface review,
+     * finding N2). The dashboard only ever sends the organisation id.
+     */
+    @Test
+    fun `anonymous lookup cannot filter on the organisation's other fields`() {
+        val byName =
+            query(
+                "{ referringOrganisationContactsPublic(where: {email: {_eq: \\\"a@example.com\\\"}, " +
+                    "referringOrganisation: {name: {_contains: \\\"a\\\"}}}) { id } }",
+            )
+        assertTrue(byName.contains("\"errors\""), "an organisation name filter must be rejected: $byName")
+
+        val combinator =
+            query(
+                "{ referringOrganisationContactsPublic(where: {email: {_eq: \\\"a@example.com\\\"}, " +
+                    "referringOrganisation: {OR: [{id: {_eq: 1}}]}}) { id } }",
+            )
+        assertTrue(combinator.contains("\"errors\""), "organisation combinators must be rejected: $combinator")
+    }
+
     @Test
     fun `the dashboard's own lookup still works unchanged`() {
         val document =
