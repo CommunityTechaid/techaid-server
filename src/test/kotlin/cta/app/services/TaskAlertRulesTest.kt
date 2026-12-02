@@ -59,9 +59,13 @@ class TaskAlertRulesTest {
     }
 
     @Test
-    fun `staff see the two staff rules, admin sees everything`() {
+    fun `staff see the three staff rules, admin sees everything`() {
         assertThat(TaskAlertKey.entries.filter { TaskAlertService.canSee(it, listOf("write:referees")) })
-            .containsExactly(TaskAlertKey.INCOMPLETE_COLLECTION_DELIVERY, TaskAlertKey.READY_NOT_BOOKED)
+            .containsExactly(
+                TaskAlertKey.PREPPED_FEWER_DEVICES,
+                TaskAlertKey.INCOMPLETE_COLLECTION_DELIVERY,
+                TaskAlertKey.READY_NOT_BOOKED,
+            )
         assertThat(TaskAlertKey.entries.filter { TaskAlertService.canSee(it, listOf("app:admin")) })
             .containsExactly(*TaskAlertKey.entries.toTypedArray())
         assertThat(TaskAlertKey.entries.filter { TaskAlertService.canSee(it, emptyList()) }).isEmpty()

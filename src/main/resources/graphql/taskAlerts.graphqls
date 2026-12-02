@@ -3,16 +3,16 @@ One task-alert rule's result (#331). Rules the caller's permissions do not cover
 other rule is returned in a fixed order even when its count is 0.
 """
 type TaskAlert {
-    "PREP_DUE | INCOMPLETE_COLLECTION_DELIVERY | READY_NOT_BOOKED"
+    "PREP_DUE | PREPPED_FEWER_DEVICES | INCOMPLETE_COLLECTION_DELIVERY | READY_NOT_BOOKED"
     key: String!
     count: Int!
-    "PREP_DUE only: the start of the window (now)"
+    "PREP_DUE and PREPPED_FEWER_DEVICES: the start of the window (now)"
     windowStart: Instant
-    "PREP_DUE only: 17:00 UK time on the Friday of next calendar week"
+    "PREP_DUE and PREPPED_FEWER_DEVICES: 17:00 UK time on the Friday of next calendar week"
     windowEnd: Instant
     "INCOMPLETE_COLLECTION_DELIVERY: collectionDate < cutoff. READY_NOT_BOOKED: statusUpdatedAt < cutoff"
     cutoff: Instant
-    "7 for INCOMPLETE_COLLECTION_DELIVERY, 21 for READY_NOT_BOOKED; null for PREP_DUE"
+    "7 for INCOMPLETE_COLLECTION_DELIVERY, 21 for READY_NOT_BOOKED; null otherwise"
     thresholdDays: Int
     "PREP_DUE only: how many of the counted requests have fewer kits assigned than devices requested"
     unassignedCount: Int
