@@ -202,7 +202,7 @@ class DeviceRequestMutations(
         return deviceRequests.save(deviceRequest)
     }
 
-    private fun generateCorrelationId(): Long = kotlin.random.Random.nextLong(1, Long.MAX_VALUE)
+    private fun generateCorrelationId(): Long = CorrelationIds.next()
 
     @PreAuthorize("hasAnyAuthority('write:requests')")
     @MutationMapping
