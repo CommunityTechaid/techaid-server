@@ -1,14 +1,8 @@
 # NOTE: This is the production and uat version. Please use Dockerfile.dev for local development testing
-FROM gradle:9.9.2-jdk17 AS builder
-USER root
-# Dependencies go in their own layer, before the sources. The GHA layer cache (cache-to mode=max in
-# ci.yml) then reuses them for every commit that leaves the build files alone, instead of
-# re-downloading everything from Maven Central, which rate-limits shared runner IPs (HTTP 429).
-COPY ./build.gradle settings.gradle .editorconfig /app/
-RUN gradle -p /app resolveDependencies
-ARG GIT_COMMIT=unknown
-COPY ./src /app/src
-RUN gradle -p /app clean build -x test -PgitCommit=${GIT_COMMIT}
+#
+# This image only PACKAGES a jar that is already built: CI runs `./gradlew bootJar -PgitCommit=<sha>`
+# on the runner first (ci.yml, build job), so build/libs/ must hold exactly one jar. To build it by
+# hand: `./gradlew clean bootJar -PgitCommit=$(git rev-parse HEAD)`, then `docker build .`.
 
 # Download the Application Insights Java agent in a throwaway stage so the runtime image needs no
 # wget (fewer packages to patch)
@@ -22,7 +16,7 @@ RUN wget -q "https://github.com/microsoft/ApplicationInsights-Java/releases/down
     && echo "${AI_AGENT_SHA256}  /applicationinsights-agent.jar" | sha256sum -c -
 
 FROM eclipse-temurin:17-jre-alpine
-COPY --from=builder /app/build/libs/*.jar /app/app.jar
+COPY build/libs/*.jar /app/app.jar
 COPY --from=agent /applicationinsights-agent.jar /app/applicationinsights-agent.jar
 # Only what the container runs: tini as PID 1, tzdata for /etc/localtime below. openssl, curl
 # and bash were Dokku-era leftovers that nothing invokes at runtime (checked 2026-10-24), so they
