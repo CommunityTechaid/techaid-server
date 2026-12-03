@@ -26,6 +26,7 @@ enum class SettingType {
     DELIVERY_WINDOW,
     DELIVERY_BLOCKED_DATE,
     DELIVERY_DAY_BOROUGH,
+    STOCK_THRESHOLD,
 }
 
 enum class SettingChangeType { CREATED, UPDATED, DELETED }
