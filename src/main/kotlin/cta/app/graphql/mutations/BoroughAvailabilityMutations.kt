@@ -9,9 +9,12 @@ import cta.app.DeviceType
 import cta.app.ReferrerLimitException
 import cta.app.ReferrerLimitExceptionRepository
 import cta.app.ReferringOrganisationRepository
+import cta.app.StockThreshold
+import cta.app.StockThresholdRepository
 import cta.app.graphql.queries.BoroughGroupGql
 import cta.app.graphql.queries.toGql
 import cta.app.services.AdminSettingAuditService
+import cta.app.services.StockAvailabilityService
 import cta.toNullable
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Min
@@ -31,6 +34,8 @@ class BoroughAvailabilityMutations(
     private val limitExceptions: ReferrerLimitExceptionRepository,
     private val referringOrganisations: ReferringOrganisationRepository,
     private val audit: AdminSettingAuditService,
+    private val stockThresholds: StockThresholdRepository,
+    private val stock: StockAvailabilityService,
 ) {
     /**
      * Replace the whole configuration in one transaction.
@@ -98,7 +103,32 @@ class BoroughAvailabilityMutations(
             }
         audit.record(before, AdminSettingAuditService.boroughs(saved, exceptions))
 
-        return saved.map { it.toGql() }
+        data.stockThresholds?.let { saveStockThresholds(it) }
+
+        // Resolved after the thresholds are written, so the returned `offered` reflects what was saved.
+        val snapshot = stock.snapshot()
+        return saved.map { it.toGql(snapshot) }
+    }
+
+    /**
+     * Make [input] the complete set of stock minimums: listed types with a minimum are upserted,
+     * everything else (unlisted, or listed with a null minimum) is cleared. Recorded in history in
+     * the same transaction. Not gated by the stock flag - minimums are kept while it is off.
+     */
+    private fun saveStockThresholds(input: List<StockThresholdInput>) {
+        val intended = input.mapNotNull { row -> row.minimum?.let { row.deviceType to it } }.toMap()
+        val existing = stockThresholds.findAll().associateBy { it.deviceType }
+        val before = existing.mapValues { it.value.minimum }
+
+        existing.values.filter { it.deviceType !in intended }.forEach { stockThresholds.delete(it) }
+        intended.forEach { (deviceType, minimum) ->
+            val row = existing[deviceType] ?: StockThreshold(deviceType = deviceType)
+            row.minimum = minimum
+            stockThresholds.save(row)
+        }
+        stockThresholds.flush()
+
+        audit.record(AdminSettingAuditService.stockThresholds(before), AdminSettingAuditService.stockThresholds(intended))
     }
 
     /**
@@ -159,6 +189,23 @@ class BoroughAvailabilityMutations(
             }
         }
 
+        val seen = mutableSetOf<String>()
+        data.stockThresholds?.forEach { threshold ->
+            if (DeviceType.byKey(threshold.deviceType) == null) {
+                throw IllegalArgumentException(
+                    "Unknown device type '${threshold.deviceType}' for stock minimum - expected one of ${DeviceType.keys.joinToString()}",
+                )
+            }
+            if (!seen.add(threshold.deviceType)) {
+                throw IllegalArgumentException("Stock minimum for '${threshold.deviceType}' is given more than once")
+            }
+            if ((threshold.minimum ?: 0) < 0) {
+                throw IllegalArgumentException(
+                    "Stock minimum for '${threshold.deviceType}' must be 0 or more, but was ${threshold.minimum}",
+                )
+            }
+        }
+
         // A borough in two groups makes "which rules govern this postcode?" ambiguous, and the
         // public query would emit that borough twice with different answers. The database enforces
         // this too, but failing here gives the admin the borough's name instead of a constraint
@@ -201,4 +248,12 @@ data class ReferrerLimitExceptionInput(
 data class SaveBoroughAvailabilityInput(
     var groups: List<BoroughGroupInput> = emptyList(),
     var exceptions: List<ReferrerLimitExceptionInput> = emptyList(),
+    /** Null = leave stock minimums unchanged; a list is the complete intended set. */
+    var stockThresholds: List<StockThresholdInput>? = null,
+)
+
+data class StockThresholdInput(
+    var deviceType: String = "",
+    /** Null clears the minimum. */
+    var minimum: Int? = null,
 )

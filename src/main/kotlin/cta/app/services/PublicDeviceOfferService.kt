@@ -27,8 +27,9 @@ class DeviceTypeNotOfferedException(
  *  1. The service-wide `AdminConfig.canPublicRequest*` switches. They cover the six types the
  *     form can show; all-in-ones and "other" have no switch and are not narrowed here.
  *  2. While [BoroughAvailabilityRules] is on, the request's borough group's
- *     [cta.app.BoroughGroup.offeredDeviceTypes] - the same value `boroughAvailabilityPublic`
- *     returns - found with the same case/whitespace-insensitive match
+ *     [cta.app.BoroughGroup.offeredDeviceTypes] resolved through [StockAvailabilityService.snapshot]
+ *     (so AUTO follows stock when stock-based availability is on) - the same value
+ *     `boroughAvailabilityPublic` returns - found with the same case/whitespace-insensitive match
  *     ([RefereeRequestLimitService.groupFor]). A borough with no group is not narrowed, exactly
  *     as the form treats a borough it has no row for.
  *
@@ -41,6 +42,7 @@ class PublicDeviceOfferService(
     private val adminConfigs: AdminConfigRepository,
     private val rules: BoroughAvailabilityRules,
     private val refereeLimits: RefereeRequestLimitService,
+    private val stock: StockAvailabilityService,
 ) {
     fun requireOffered(
         items: DeviceRequestItems,
@@ -93,7 +95,7 @@ class PublicDeviceOfferService(
                     logger.warn(e) { "Device offer: group lookup failed for '$borough'; not applying the borough matrix." }
                     null
                 }
-            if (group != null) offered = offered.intersect(group.offeredDeviceTypes().toSet())
+            if (group != null) offered = offered.intersect(group.offeredDeviceTypes(stock.snapshot()).toSet())
         }
         return offered
     }
