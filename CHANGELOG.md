@@ -1,5 +1,29 @@
 # Changelog
 
+## [6.3.0](https://github.com/CommunityTechaid/techaid-server/compare/v6.2.1...v6.3.0) (2026-12-04)
+
+
+### Features
+
+* **audit:** referee, donor and donor-parent audit history ([#266](https://github.com/CommunityTechaid/techaid-server/issues/266)) ([#416](https://github.com/CommunityTechaid/techaid-server/issues/416)) ([b977a6c](https://github.com/CommunityTechaid/techaid-server/commit/b977a6c884c4e9f40ed0d492ae695f2a7a680315))
+* fewer-devices task alert and counts-only weekly email ([#403](https://github.com/CommunityTechaid/techaid-server/issues/403)) ([59bf3ef](https://github.com/CommunityTechaid/techaid-server/commit/59bf3efd1fa2e6a8b9ca941aa593a4c55184ee0d)), closes [#331](https://github.com/CommunityTechaid/techaid-server/issues/331)
+* stock-based availability (Auto from stock) behind a feature flag ([#412](https://github.com/CommunityTechaid/techaid-server/issues/412)) ([a720f7d](https://github.com/CommunityTechaid/techaid-server/commit/a720f7de02f8a976a449a1c585d7a63b70c171c5))
+* task alerts — request statusUpdatedAt, taskAlerts query, weekly digest ([#397](https://github.com/CommunityTechaid/techaid-server/issues/397)) ([42f1172](https://github.com/CommunityTechaid/techaid-server/commit/42f1172b28c2afb879358d485ca9d466ab7aaa5b))
+
+
+### Bug Fixes
+
+* **deps:** kotlin-reflect back on the compiler version (2.4.21) ([#404](https://github.com/CommunityTechaid/techaid-server/issues/404)) ([0703a08](https://github.com/CommunityTechaid/techaid-server/commit/0703a08e2624daf1859d4453f376c510633fea09))
+* **deps:** Spring Boot 4.2.0 and Tomcat 11.0.29 ([#402](https://github.com/CommunityTechaid/techaid-server/issues/402)) ([fdd3df8](https://github.com/CommunityTechaid/techaid-server/commit/fdd3df838c55184382708480362dc00d38af1fd4))
+* **security:** kit and device-request audit history require admin authorities ([#419](https://github.com/CommunityTechaid/techaid-server/issues/419)) ([3e9d680](https://github.com/CommunityTechaid/techaid-server/commit/3e9d68043225d72a76de2c6e24f05366ed62d0d7))
+* **security:** public-surface hardening from the December attack-surface review ([#400](https://github.com/CommunityTechaid/techaid-server/issues/400)) ([08f576d](https://github.com/CommunityTechaid/techaid-server/commit/08f576d646f0da0095bb0cba689ea1a77b8d6bcf))
+* **security:** tighten three public mutations ([#407](https://github.com/CommunityTechaid/techaid-server/issues/407)) ([2d2bafe](https://github.com/CommunityTechaid/techaid-server/commit/2d2bafeb1ec11360db71c0b107cd05c5e3f37a40))
+
+
+### Reverts
+
+* take out the referee and donor audit queries ([#416](https://github.com/CommunityTechaid/techaid-server/issues/416)) ([#417](https://github.com/CommunityTechaid/techaid-server/issues/417)) ([f3cc94c](https://github.com/CommunityTechaid/techaid-server/commit/f3cc94ce838fe0bd4328be482a05552c22c37d6d))
+
 ## [6.2.1](https://github.com/CommunityTechaid/techaid-server/compare/v6.2.0...v6.2.1) (2026-11-16)
 
 
