@@ -37,7 +37,7 @@ class FilterService {
 
     // Both return an empty filter: no row-level restriction applies to kits or donors. They used
     // to check `admin:kits` / `admin:donors` first, but every branch returned the same empty
-    // filter, and `admin:donors` is not even defined in Auth0. Kept as seams for the callers.
+    // filter (`admin:donors` was not even defined in Auth0 then). Kept as seams for the callers.
     fun kitFilter(): BooleanBuilder = BooleanBuilder()
 
     fun donorFilter(): BooleanBuilder = BooleanBuilder()

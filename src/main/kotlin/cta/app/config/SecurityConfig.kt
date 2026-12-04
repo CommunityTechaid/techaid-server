@@ -234,6 +234,9 @@ object DevTechWildcard {
             "delete:referees",
             "delete:organisations",
             "admin:organisations",
+            "admin:referees",
+            "admin:donors",
+            "admin:donorParents",
         )
 
     /** Deliberately excluded from [AUTHORITIES]: they reach the shared Auth0 tenant. */
