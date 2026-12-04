@@ -1,4 +1,8 @@
-name: CodeQL
+name: CodeQL (advanced setup)
+
+# Named "(advanced setup)" to tell it apart from the plain "CodeQL" entry GitHub still lists in the
+# Actions sidebar: that is the retired default setup (dynamic/github-code-scanning/codeql, off since
+# 2026-11-13). It has no file to rename and stays listed only because of its old runs.
 
 # Advanced setup, replacing GitHub's default setup (which covered only actions + JS/TS). The Kotlin
 # backend needs a hand-written build: default setup's autobuild ran `./gradlew testClasses` and
