@@ -1,0 +1,146 @@
+name: Cloudflare IP drift check
+
+# Both API container apps only accept ingress from Cloudflare's published IPv4 ranges
+# (Allow rules cloudflare-v4-1 .. cloudflare-v4-15, set 2026-12-04). If Cloudflare adds or
+# changes a range, traffic from it is refused with no obvious cause. This compares the live
+# lists weekly, fails on any difference, and keeps one issue open with the fix commands.
+#
+# Azure auth: same OIDC app as ci.yml / promote.yml. A scheduled run executes on the default
+# branch (dev), so its OIDC subject is repo:CommunityTechaid/techaid-server:ref:refs/heads/dev,
+# which is covered by the existing federated credential for dev. Needs only read access to the
+# container apps (the shared identity is Contributor on tada-2026, more than enough).
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'   # Mondays 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  id-token: write
+
+concurrency:
+  group: cloudflare-ip-drift
+  cancel-in-progress: false
+
+env:
+  RESOURCE_GROUP: tada-2026
+  APPS: api-testing api-production
+  ISSUE_TITLE: Cloudflare IP ranges differ from the API ingress allow-list
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch Cloudflare IPv4 ranges
+        run: |
+          set -euo pipefail
+          if curl -fsS --retry 3 --max-time 30 https://api.cloudflare.com/client/v4/ips \
+              | python3 -c 'import sys,json; d=json.load(sys.stdin); assert d.get("success"); print("\n".join(d["result"]["ipv4_cidrs"]))' > cf.txt; then
+            echo "Fetched from the Cloudflare API"
+          else
+            echo "Cloudflare API failed, falling back to the plain-text list"
+            curl -fsS --retry 3 --max-time 30 https://www.cloudflare.com/ips-v4 > cf.txt
+          fi
+          # Refuse to compare against a truncated or garbage list (would raise a false alarm
+          # and could close a real issue).
+          n=$(grep -cE '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[0-9]+$' cf.txt || true)
+          echo "Cloudflare publishes $n IPv4 ranges"
+          if [ "$n" -lt 5 ]; then echo "::error::Suspiciously few ranges ($n); not comparing"; exit 1; fi
+
+      - name: Azure login
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Read ingress restrictions
+        run: |
+          set -euo pipefail
+          for app in $APPS; do
+            az containerapp show --name "$app" --resource-group "$RESOURCE_GROUP" \
+              --query 'properties.configuration.ingress.ipSecurityRestrictions' -o json > "$app.json"
+          done
+
+      - name: Compare and build report
+        id: compare
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+
+          rg = os.environ["RESOURCE_GROUP"]
+          cf = {l.strip() for l in open("cf.txt") if re.match(r"^\d+\.\d+\.\d+\.\d+/\d+$", l.strip())}
+          lines, drift = [], False
+          for app in os.environ["APPS"].split():
+              rules = json.load(open(f"{app}.json")) or []
+              by_range = {}
+              for r in rules:
+                  by_range.setdefault(r["ipAddressRange"], []).append(r)
+              live = set(by_range)
+              missing, extra = sorted(cf - live), sorted(live - cf)
+              if not (missing or extra):
+                  lines.append(f"### {app}\n\nIn sync ({len(live)} ranges).\n")
+                  continue
+              drift = True
+              used = {r.get("name") for r in rules}
+              lines.append(f"### {app}\n")
+              if missing:
+                  lines.append("Missing from the allow-list (Cloudflare publishes, app lacks):\n")
+                  lines += [f"- `{c}`" for c in missing]
+                  lines.append("")
+              if extra:
+                  lines.append("Extra on the app (no longer published by Cloudflare):\n")
+                  lines += [f"- `{c}` (rule `{by_range[c][0].get('name')}`, action {by_range[c][0].get('action')})" for c in extra]
+                  lines.append("")
+              lines.append("Fix:\n\n```bash")
+              n = 1
+              for c in missing:
+                  while f"cloudflare-v4-{n}" in used:
+                      n += 1
+                  name = f"cloudflare-v4-{n}"
+                  used.add(name)
+                  lines.append(f"az containerapp ingress access-restriction set --name {app} --resource-group {rg} --rule-name {name} --ip-address {c} --action Allow")
+              for c in extra:
+                  for r in by_range[c]:
+                      lines.append(f"az containerapp ingress access-restriction remove --name {app} --resource-group {rg} --rule-name {r['name']}")
+              lines.append("```\n")
+          lines.append("Source: https://api.cloudflare.com/client/v4/ips (`result.ipv4_cidrs`). Allow-list read from "
+                       "`properties.configuration.ingress.ipSecurityRestrictions`. "
+                       f"Run: {os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}")
+          body = "\n".join(lines)
+          open("report.md", "w").write(body)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as o:
+              o.write(f"drift={'true' if drift else 'false'}\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as s:
+              s.write("## Cloudflare IP drift\n\n" + body + "\n")
+          PY
+
+      - name: Open, update or close the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRIFT: ${{ steps.compare.outputs.drift }}
+        run: |
+          set -euo pipefail
+          existing=$(gh issue list --state open --search "\"$ISSUE_TITLE\" in:title" \
+            --json number,title --jq "[.[] | select(.title == \"$ISSUE_TITLE\")][0].number // empty")
+          if [ "$DRIFT" = "true" ]; then
+            gh label create security --description "Security-relevant" --color D93F0B 2>/dev/null || true
+            if [ -n "$existing" ]; then
+              gh issue edit "$existing" --body-file report.md
+              echo "Updated issue #$existing"
+            else
+              gh issue create --title "$ISSUE_TITLE" --body-file report.md --label security \
+                || gh issue create --title "$ISSUE_TITLE" --body-file report.md
+            fi
+          elif [ -n "$existing" ]; then
+            gh issue close "$existing" --comment "Cloudflare ranges and both API allow-lists match again."
+          fi
+
+      - name: Fail on drift
+        if: steps.compare.outputs.drift == 'true'
+        run: |
+          echo "::error::Cloudflare IPv4 ranges differ from an API ingress allow-list. See the job summary and the tracking issue."
+          exit 1
