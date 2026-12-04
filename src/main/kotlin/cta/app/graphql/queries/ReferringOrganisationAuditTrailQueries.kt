@@ -20,7 +20,7 @@ import java.time.LocalDate
  * membership has changed over time. Reads `referring_organisations_audit_trail`, which Envers has
  * always written; the membership columns exist on revisions from 2026-10-28.
  *
- * Unlike `kitAudits` / `deviceRequestAudits`, the admin permission is checked HERE, not only by
+ * Like `kitAudits` / `deviceRequestAudits`, the admin permission is checked HERE, not only by
  * the dashboard hiding the tab.
  */
 @Controller

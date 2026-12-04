@@ -52,7 +52,7 @@ class KitAuditNoOpRevisionTest {
     lateinit var txManager: PlatformTransactionManager
 
     @Test
-    @WithMockUser(authorities = ["read:kits"])
+    @WithMockUser(authorities = ["admin:kits"])
     fun `a kit rewritten as a sibling is flagged as changing nothing, with the burst size`() {
         val target = kits.save(Kit(model = "Target", age = 1))
         val bystander = kits.save(Kit(model = "Bystander", age = 1))
@@ -84,7 +84,7 @@ class KitAuditNoOpRevisionTest {
     }
 
     @Test
-    @WithMockUser(authorities = ["read:kits"])
+    @WithMockUser(authorities = ["admin:kits"])
     fun `a lone attributes edit changes nothing audited but has no siblings`() {
         val kit = kits.save(Kit(model = "Solo", age = 1))
 
@@ -105,7 +105,7 @@ class KitAuditNoOpRevisionTest {
     }
 
     @Test
-    @WithMockUser(authorities = ["read:kits"])
+    @WithMockUser(authorities = ["admin:kits"])
     fun `the first revision of a kit is never reported as changing nothing`() {
         val kit = kits.save(Kit(model = "Fresh", age = 1))
 

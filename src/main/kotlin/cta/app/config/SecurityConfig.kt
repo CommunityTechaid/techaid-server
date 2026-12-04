@@ -235,6 +235,7 @@ object DevTechWildcard {
             "delete:organisations",
             "admin:organisations",
             "admin:donorParents",
+            "admin:kits",
         )
 
     /** Deliberately excluded from [AUTHORITIES]: they reach the shared Auth0 tenant. */
