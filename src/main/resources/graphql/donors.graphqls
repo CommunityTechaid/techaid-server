@@ -93,6 +93,32 @@ extend type Query {
     donorsConnection(page: PaginationInput, where: DonorWhereInput): DonorPage
     donors(where: DonorWhereInput!, orderBy: [KeyValuePair!]): [Donor!]!
     donor(where: DonorWhereInput!): Donor
+    "Audit history of one donor, oldest first. Needs app:admin or admin:donors (#266)"
+    donorAudits(where: Long!): [DonorRevision!]
+}
+
+"""
+A donor as it stood at one audit revision. Flat: no kits. Personal fields carry the values stored
+at that revision. The parent donor is given by the id the revision stored and that parent's
+CURRENT name (null if it no longer exists).
+"""
+type DonorSnapshot {
+    id: ID
+    name: String
+    email: String
+    phoneNumber: String
+    postCode: String
+    isLeadContact: Boolean
+    archived: Boolean
+    donorParentId: Long
+    donorParentName: String
+}
+
+type DonorRevision {
+    entity: DonorSnapshot
+    revision: CustomRevisionInfo
+    "ADD, MOD or DEL"
+    type: String
 }
 
 extend type Mutation {
