@@ -33,8 +33,10 @@ work → `techaid-database-operations`. Approval/gating rules in general →
 Glossary: **UAT** = user acceptance testing environment = the `api-testing` Container App
 serving https://api-testing.communitytechaid.org.uk. **Prod** = the `api-production`
 Container App (resource group `tada-2026`) serving https://api.communitytechaid.org.uk
-(custom hostname with managed cert, verified bound 2026-07-05; raw FQDN
-`api-production.gentlegrass-111fe562.uksouth.azurecontainerapps.io` also works).
+(custom hostname with managed cert, verified bound 2026-07-05). The raw origin FQDN is not
+published here (`az containerapp show -n api-production -g tada-2026 --query
+properties.configuration.ingress.fqdn -o tsv`) and, since 2026-12-04, refuses non-Cloudflare
+traffic with 403, so probe via the Cloudflare hostnames only.
 **Revision** = an immutable Container Apps deployment version; traffic points at one.
 **GHCR** = GitHub Container Registry (`ghcr.io/communitytechaid/techaid-server`).
 

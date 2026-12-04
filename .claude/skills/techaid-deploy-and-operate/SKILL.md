@@ -98,7 +98,7 @@ Live-verified 2026-07-03 unless noted. Azure subscription `b7981f4a-b5b8-482a-ab
 |---|---|---|
 | Resource group | `tada-2026` | `tada-2026` |
 | Custom domain | `https://api-testing.communitytechaid.org.uk` | `https://api.communitytechaid.org.uk` |
-| Azure FQDN | `api-testing.gentlegrass-111fe562.uksouth.azurecontainerapps.io` | `api-production.gentlegrass-111fe562.uksouth.azurecontainerapps.io` |
+| Azure FQDN | not published; look up with `az containerapp show -n api-testing -g tada-2026 --query properties.configuration.ingress.fqdn -o tsv` | same, with `-n api-production`. Since 2026-12-04 the origin refuses non-Cloudflare traffic (403): use the custom domains above, direct-origin curls no longer work |
 | Ingress target port | 8080 | 8080 |
 | Deployed by | `ci.yml` auto, on push to `dev` | `promote.yml`, manual + approval |
 | Spring profile | `testing` | `production` |
