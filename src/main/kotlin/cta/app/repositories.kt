@@ -55,6 +55,23 @@ interface KitRepository :
         nativeQuery = true,
     )
     fun typeCount(): List<KitTypeCount>
+
+    /**
+     * Stock for AUTO availability (#71), one grouped count: not archived, not assigned to a device
+     * request, and at "Assessment check completed" (ALLOCATION_READY) or "Quality check completed"
+     * (ALLOCATION_QC_COMPLETED). Types with no such kit are simply absent from the result.
+     */
+    @Query(
+        """
+        SELECT k.type AS type, count(*) AS count FROM kits k
+        WHERE coalesce(k.archived, 'N') <> 'Y'
+          AND k.device_request_id IS NULL
+          AND k.status IN ('ALLOCATION_READY', 'ALLOCATION_QC_COMPLETED')
+        GROUP BY k.type
+    """,
+        nativeQuery = true,
+    )
+    fun stockCount(): List<KitTypeCount>
 }
 
 interface NoteRepository :

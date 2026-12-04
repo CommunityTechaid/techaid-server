@@ -50,16 +50,11 @@ enum class DeviceType(
 /**
  * How a device type is offered for a borough group.
  *
- * [AUTO] is **not implemented**. The design carries a stock-derived mode — offered while stock
- * lasts, closed when it runs out — but the stock signal it needs does not exist, and building one
- * was explicitly descoped (dashboard #179). It is accepted and stored so the admin screen can
- * present the mode and so switching it on later is a read-path change rather than a migration,
- * but nothing computes it.
- *
- * Until something does, AUTO resolves to **closed**, and the resolved view says so rather than
- * silently behaving like ON. An admin who picks a mode that does nothing must be able to see that
- * it does nothing; the alternative is a borough that looks open on the admin screen and offers
- * nothing on the public form, with no way to tell why.
+ * [AUTO] is stock-derived (#71): offered while TaDa holds at least the device type's minimum stock
+ * (see [StockSnapshot], the single resolution rule), closed otherwise. It only resolves that way
+ * while the `stock-based-availability` flag is on and the type has a minimum; with the flag off, or
+ * no minimum set, AUTO is closed and is reported as unresolved so an admin can see why a type they
+ * set to AUTO offers nothing, rather than a borough that looks open and is not.
  */
 enum class AvailabilityMode {
     ON,
@@ -67,7 +62,10 @@ enum class AvailabilityMode {
     AUTO,
     ;
 
-    /** Whether this mode currently offers the device type. AUTO is closed — see the note above. */
+    /**
+     * Whether this mode offers the device type WITHOUT consulting stock, i.e. with the stock flag
+     * off: AUTO is closed. Anything that must honour the flag goes through [StockSnapshot.offered].
+     */
     val offered: Boolean
         get() = this == ON
 }
@@ -130,23 +128,23 @@ class BoroughGroup(
     var updatedAt: Instant = Instant.now(),
 ) {
     /**
-     * The device type keys currently offered, with AUTO resolved to closed.
+     * The device type keys currently offered, resolved through [stock].
      *
      * The single place that turns stored modes into "what may this borough ask for". The public
-     * query returns the output of this rather than raw modes, so the browser never decides
-     * availability — a client that resolved AUTO itself would be guessing at a stock signal that
-     * does not exist.
+     * query and createDeviceRequest's enforcement both return/use the output of this, so the browser
+     * never decides availability and the two can never disagree. The default is the flag-off
+     * snapshot, where AUTO is closed - the behaviour before stock-based availability existed.
      */
-    fun offeredDeviceTypes(): List<String> =
+    fun offeredDeviceTypes(stock: StockSnapshot = StockSnapshot.OFF): List<String> =
         availability
-            .filter { it.mode.offered }
+            .filter { stock.offered(it.mode, it.deviceType) }
             .map { it.deviceType }
             .sortedBy { DeviceType.keys.indexOf(it) }
 
-    /** Device types set to AUTO, which currently resolve to closed because nothing computes them. */
-    fun unresolvedAutoDeviceTypes(): List<String> =
+    /** Device types set to AUTO that cannot resolve: the flag is off or the type has no minimum. */
+    fun unresolvedAutoDeviceTypes(stock: StockSnapshot = StockSnapshot.OFF): List<String> =
         availability
-            .filter { it.mode == AvailabilityMode.AUTO }
+            .filter { stock.unresolvedAuto(it.mode, it.deviceType) }
             .map { it.deviceType }
             .sortedBy { DeviceType.keys.indexOf(it) }
 }
