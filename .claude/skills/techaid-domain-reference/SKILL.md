@@ -131,7 +131,7 @@ In `updateDeviceRequest`, when status transitions *to* `REQUEST_COMPLETED` (from
 
 All notes carry `content` (≤4096), timestamps, and `volunteer` (author's name-or-email string). Note collections render newest-first (`@SQLOrder("updatedAt DESC")`).
 
-Envers history is exposed to the dashboard via `kitAudits` (`read:kits`, `KitAuditTrailQueries.kt`) and `deviceRequestAudits` (`app:admin` or `read:requests`, `DeviceRequestAuditTrailQueries.kt`). Each revision row includes the acting user from `custom_rev_info`.
+Envers history is exposed to the dashboard via `kitAudits` (`app:admin` or `admin:kits`, `KitAuditTrailQueries.kt`) and `deviceRequestAudits` (`app:admin` or `admin:organisations`, `DeviceRequestAuditTrailQueries.kt`). Each revision row includes the acting user from `custom_rev_info`.
 
 ## Auth0 permission scope inventory — THE "what scope do I need" table
 
@@ -139,10 +139,10 @@ Security model: everything is `permitAll()` at the HTTP layer; authorization = p
 
 | Scope | Grants |
 |---|---|
-| `read:kits` | `kits`, `kitsConnection`, `kit`, `statusCount`, `typeCount`, `getAttributes`, `kitAudits` |
+| `read:kits` | `kits`, `kitsConnection`, `kit`, `statusCount`, `typeCount`, `getAttributes` |
 | `write:kits` | `createKit`, `quickCreateKit`, `updateKit`, `updateKits` (bulk), `autoCreateKit`, `autoUpdateKit`; kit-note create/update/delete |
 | `delete:kits` | `deleteKit` |
-| `read:requests` (or `app:admin`) | `deviceRequests`, `deviceRequestConnection`, `deviceRequest`, `deviceRequestAudits` |
+| `read:requests` (or `app:admin`) | `deviceRequests`, `deviceRequestConnection`, `deviceRequest` |
 | `write:requests` | `updateDeviceRequest`, `synchronizeCollectionDataForDeviceRequest` (calendar sync!), `assignKitsToDeviceRequest`, `deleteDeviceRequestNote`; also `referringOrganisationMembershipHint` |
 | `delete:requests` | `deleteDeviceRequest` |
 | `read:referees` (or `app:admin`) | `referringOrganisationContacts(+Connection, single)`, nested contact `notes` and organisation `membershipContacts` |
@@ -161,8 +161,8 @@ Security model: everything is `permitAll()` at the HTTP layer; authorization = p
 | `write:content` | `createPost`, `updatePost`, `deletePost` |
 | `app:admin` | `updateAdminConfig`; also accepted wherever listed above |
 | any authenticated user | `requestCount` (returns null anonymously) |
-| `admin:organisations`, `admin:referees`, `admin:donors`, `admin:donorParents` | Audit history, checked on the server: `referringOrganisationAudits`, `referringOrganisationContactAudits`, `donorAudits`, `donorParentAudits` (each also admits `app:admin`). All four on ADMINISTRATOR only; `admin:referees`/`admin:donors` created in Auth0 2026-12-04 (#266) |
-| `admin:kits` | Dashboard-only: hides the kit audit tab. The server never checks it (`kitAudits` needs only `read:kits`) |
+| `admin:organisations`, `admin:referees`, `admin:donors`, `admin:donorParents` | Audit history, checked on the server: `referringOrganisationAudits`, `referringOrganisationContactAudits`, `donorAudits`, `donorParentAudits` (each also admits `app:admin`), plus `admin:organisations` for `deviceRequestAudits` (there is no `admin:requests`). All on ADMINISTRATOR only; `admin:referees`/`admin:donors` created in Auth0 2026-12-04 (#266) |
+| `admin:kits` | `kitAudits` (also admits `app:admin`); the dashboard hides the kit audit tab without it |
 
 ### Public (unauthenticated) surface — keep this list in your head
 

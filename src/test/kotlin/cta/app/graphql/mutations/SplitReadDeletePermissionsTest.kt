@@ -124,7 +124,6 @@ class SplitReadDeletePermissionsTest {
                 "{ deviceRequests(where: {id: {_eq: ${ids.request}}}) { id } }" to "\"id\"",
                 "{ deviceRequestConnection(where: {id: {_eq: ${ids.request}}}) { content { id } } }" to "\"id\"",
                 "{ deviceRequest(where: {id: {_eq: ${ids.request}}}) { id } }" to "\"id\"",
-                "{ deviceRequestAudits(where: ${ids.request}) { type } }" to "\"type\"",
             )
         for ((query, marker) in queries) {
             assertAllowed(graphQl(query, "read:requests"), marker)

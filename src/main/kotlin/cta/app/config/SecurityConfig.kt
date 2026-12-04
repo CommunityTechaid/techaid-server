@@ -237,6 +237,7 @@ object DevTechWildcard {
             "admin:referees",
             "admin:donors",
             "admin:donorParents",
+            "admin:kits",
         )
 
     /** Deliberately excluded from [AUTHORITIES]: they reach the shared Auth0 tenant. */

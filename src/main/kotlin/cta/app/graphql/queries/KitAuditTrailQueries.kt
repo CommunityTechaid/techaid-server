@@ -15,7 +15,6 @@ import org.springframework.stereotype.Controller
 import org.springframework.transaction.annotation.Transactional
 
 @Controller
-@PreAuthorize("hasAnyAuthority('read:kits')")
 class KitAuditTrailQueries(
     @PersistenceContext
     private val em: EntityManager,
@@ -25,6 +24,7 @@ class KitAuditTrailQueries(
 
     // This annotation is added so that the entity manager can be obtained.
     // Entity Manager might close otherwise
+    @PreAuthorize("hasAnyAuthority('app:admin', 'admin:kits')")
     @Transactional
     @QueryMapping
     fun kitAudits(
