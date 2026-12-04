@@ -248,7 +248,7 @@ dependencies {
      * BigDecimal scalars are used; ExtendedScalarsCoercionTest pins their coercion, so re-run it
      * on any bump.
      */
-    implementation 'com.graphql-java:graphql-java-extended-scalars:24.0'
+    implementation 'com.graphql-java:graphql-java-extended-scalars:24.1'
 
 
 
