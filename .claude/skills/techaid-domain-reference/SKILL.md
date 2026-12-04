@@ -161,7 +161,8 @@ Security model: everything is `permitAll()` at the HTTP layer; authorization = p
 | `write:content` | `createPost`, `updatePost`, `deletePost` |
 | `app:admin` | `updateAdminConfig`; also accepted wherever listed above |
 | any authenticated user | `requestCount` (returns null anonymously) |
-| `admin:organisations`, `admin:referees`, `admin:donors`, `admin:donorParents` | Audit history, checked on the server: `referringOrganisationAudits`, `referringOrganisationContactAudits`, `donorAudits`, `donorParentAudits` (each also admits `app:admin`). All four on ADMINISTRATOR only; `admin:referees`/`admin:donors` created in Auth0 2026-12-04 (#266) |
+| `admin:organisations`, `admin:donorParents` | Audit history, checked on the server: `referringOrganisationAudits`, `donorParentAudits` (each also admits `app:admin`). ADMINISTRATOR only |
+| `admin:referees`, `admin:donors` | Created in Auth0 2026-12-04 (ADMINISTRATOR only) for the referee/donor audit queries of #266 (Carlos); not checked by any code yet |
 | `admin:kits` | Dashboard-only: hides the kit audit tab. The server never checks it (`kitAudits` needs only `read:kits`) |
 
 ### Public (unauthenticated) surface — keep this list in your head
