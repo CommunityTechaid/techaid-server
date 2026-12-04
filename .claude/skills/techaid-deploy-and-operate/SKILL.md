@@ -107,6 +107,7 @@ Live-verified 2026-07-03 unless noted. Azure subscription `b7981f4a-b5b8-482a-ab
 
 - Both apps sit behind **Cloudflare** (CNAMEs on `communitytechaid.org.uk`); the dashboard at
   `app.communitytechaid.org.uk` calls the API cross-origin.
+- Both apps' ingress only allows Cloudflare's published IPv4 ranges (Allow rules `cloudflare-v4-1`..`-15` in `ipSecurityRestrictions`, since 2026-12-04). `cloudflare-ip-drift.yml` checks weekly and opens an issue with the `az containerapp ingress access-restriction` fix commands if Cloudflare's list changes.
 - The production Container Apps environment (`production-env`) is **VNet-integrated** so it can
   reach Postgres over Azure Private Link (`techaid-pg-svr.privatelink.postgres.database.azure.com`)
   without public firewall exposure. Rationale embedded here (as of 2026-07-03): the private
