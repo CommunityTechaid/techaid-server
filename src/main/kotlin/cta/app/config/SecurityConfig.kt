@@ -1,7 +1,5 @@
 package cta.app.config
 
-import cta.auth.AuthService
-import cta.auth.TokenAuthenticationFilter
 import mu.KotlinLogging
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
@@ -25,18 +23,13 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter
 import org.springframework.security.web.SecurityFilterChain
-import org.springframework.security.web.authentication.www.BasicAuthenticationFilter
-import tools.jackson.databind.ObjectMapper
 
 private val logger = KotlinLogging.logger {}
 
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity(securedEnabled = true)
-class SecurityConfig(
-    private val authService: AuthService,
-    private val objectMapper: ObjectMapper,
-) {
+class SecurityConfig {
     @Value("\${auth0.audience}")
     private var audience: String = ""
 
@@ -58,11 +51,17 @@ class SecurityConfig(
     }
 
     /**
-     * The admin secret is accepted in the `X-Auth-Admin-Secret` header only.
+     * Callers authenticate with Auth0 bearer tokens, and only with those.
      *
-     * There used to be a second route: `SecretAuthenticationFilter` read the same secret from an
+     * There used to be a shared admin secret as well, accepted by `TokenAuthenticationFilter` in
+     * the `X-Auth-Admin-Secret` header and granting a synthetic superuser with every authority.
+     * It was removed once the permission split (#348) was in production: telemetry showed no
+     * caller, and production's value had already been rotated to one nobody held. The header is
+     * now ignored like any other unknown header. See PublicSurfaceAuthorizationTest.
+     *
+     * Before that the same secret had a second route: `SecretAuthenticationFilter` read it from an
      * `x-admin-token` REQUEST PARAMETER on `POST /login` and minted a session carrying the full
-     * set of admin authorities. It is gone, because `AccessLoggingFilter` logs the whole query
+     * set of admin authorities. It went first, because `AccessLoggingFilter` logs the whole query
      * string at DEBUG and production runs `cta: DEBUG` - so authenticating that way wrote the
      * admin secret in clear into container logs that are retained for 90 days. Two entry points
      * to the same static secret, one of which self-leaks, is not a trade worth keeping.
@@ -82,7 +81,6 @@ class SecurityConfig(
     @Bean
     public fun filterChain(http: HttpSecurity): SecurityFilterChain {
         http.csrf { it.disable() }
-        http.addFilterBefore(TokenAuthenticationFilter(authService, objectMapper), BasicAuthenticationFilter::class.java)
         http.oauth2ResourceServer { it.jwt { jwt -> jwt.jwtAuthenticationConverter(Auth0TokenConverter(devTechWildcard)) } }
         http.authorizeHttpRequests { it.anyRequest().permitAll() }
         return http.build()

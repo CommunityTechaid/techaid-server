@@ -101,9 +101,8 @@ is off (`GraphQlIntrospectionDisabledTest`).
 **Config interactions:** `DELIVERY_BOOKING_ENFORCE_FLAG=false` (default) makes the
 delivery-booking flag frontend-only. `TURNSTILE_ENABLED` defaults false. The `local` profile
 exposes all actuator endpoints anonymously (safe only while prod never activates `local`).
-`X-Auth-Admin-Secret` does NOT fail open (blank rejected in code and at startup; constant-time
-compare), but there is no attempt throttling. Further interactions found 2026-12-01 are in the
-private record.
+The `X-Auth-Admin-Secret` shared-secret route was removed in 2026-12; the header is ignored.
+Further interactions found 2026-12-01 are in the private record.
 
 **Not determined statically:** prod values of the env vars above; ACA ingress body-size/IP
 restrictions; graphql-java parser token defaults for the resolved version.

@@ -30,10 +30,11 @@ Source of truth: `src/main/resources/application.yml`. Consumers verified by gre
 | Var | Property | Consumer | Failure mode |
 |-----|----------|----------|--------------|
 | `TOKEN_ATTRIBUTE` | `auth0.token-attribute` | `FilterService.kt:11` | Placeholder resolution fails when the bean initializes. Because `spring.main.lazy-initialization: true`, this can surface at **first request** rather than boot — a deploy can look healthy and then 500. Value in real envs is the Auth0 custom-claim namespace (e.g. `https://communitytechaid.org.uk` per `.env.sample`). |
-| `AUTH_ADMIN_SECRET` | `auth.admin-secret` | `AuthService.kt:13` | Same failure mode. This is the shared admin token accepted by `AuthService` (header `X-Auth-Admin-Secret`, overridable via property `auth.admin-header` — `AuthService.kt:10`). Blank string disables the token path (checked in `adminForToken`), but *unset* crashes bean init. |
 | `AUTH0_ALLOWED_CLIENTS` | `auth0.allowed-clients` | `SecurityConfig.kt` (`AuthorisedPartyValidator`) | Comma-separated Auth0 client IDs whose tokens this environment accepts (the token's `azp`). Blank fails startup by name (`RequiredConfigurationCheck`). This is what stops UAT tokens working on production and vice versa: the tenant, issuer and audience are shared. Set on both apps (api-production since 2026-11-10, before the 6.0.0 promote). Prod = Production dashboard + Calendar Sync + ShredOS + Bulk Insert; UAT = Dev & UAT dashboard + Calendar Sync + the "E2E Post-Stage-B Volunteer (test)" app; local = Dev & UAT dashboard. A rejected token is HTTP 401 and logs `Rejected a token from Auth0 application '<client id>'` in AppTraces. Read the live list with `az containerapp show ... --query "properties.template.containers[0].env[?name=='AUTH0_ALLOWED_CLIENTS'].value"`. |
 
-Test runs don't hit this: `src/test/resources/application.yml` pins both (`token-attribute: https://test.example.com`, `admin-secret: password`).
+Test runs don't hit this: `src/test/resources/application-test.yml` pins `token-attribute: https://test.example.com` and `allowed-clients`.
+
+`AUTH_ADMIN_SECRET` is **no longer read** (the `X-Auth-Admin-Secret` route was removed in 2026-12). The container apps may still carry it, wired from the `auth-admin-secret` secret, until it is deleted from Azure; the app starts with or without it.
 
 ### Datasource chain (exactly as written in application.yml:74–76)
 
@@ -74,7 +75,6 @@ Resolution order: env `DATASOURCE_URL` → property `db-url` → localhost defau
 
 | Property | Default | Consumer | Purpose |
 |----------|---------|----------|---------|
-| `auth.admin-header` | `X-Auth-Admin-Secret` | `AuthService.kt:10` | Header name carrying the admin token |
 | `errors.stack_trace` | `false` | `CustomErrorController.kt:30` | Include stack traces in error payloads — leave off outside local debugging |
 | `spring.application.name` fallback `${APP_NAME:}` | `techaid-api` (set in yml) | `CustomErrorController.kt:36` | |
 
@@ -136,7 +136,6 @@ Secret-typed values show as `secretRef`, not plaintext. Real credential values l
 | Auth0 management | `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET` | User admin through the Auth0 Management API (`Auth0Service.kt`): list/get users and roles, assign and remove roles, remove permissions, delete users. Sign-up and password reset use the Authentication API and need no grant. **One Auth0 app per environment** (a single shared tenant): api-production uses "Techaid API (Server)", whose grant since 2026-11-10 is `read:users update:users delete:users read:roles update:roles` (`update:roles` is what assigning a user to a role requires); api-testing uses "Techaid API (Server) - UAT", which is read-only, so user-admin writes on UAT return a "read-only" error by design. The production secret was rotated 2026-11-10 and exists only in the `auth0-client-secret` Container App secret. Rotation = `rotate-secret` in Auth0 (CLI login needs `--scopes update:client_keys`; the CLI exits 0 when refused, so confirm the value changed), then `az containerapp secret set`, then restart the revision |
 | Gmail API | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` (+ `GMAIL_ADDRESS`, `GMAIL_BCC_ADDRESS`, `GMAIL_ENABLED`) | Outbound notification email. README documents the OAuth code→refresh-token dance |
 | Typeform | `TYPEFORM_KEY` | HMAC verification of intake webhooks |
-| Admin token | `AUTH_ADMIN_SECRET` | Full-access shared secret via `X-Auth-Admin-Secret` header (constant-time compared). Rotation = update Container App secret + every caller |
 | Telemetry | `APPLICATIONINSIGHTS_CONNECTION_STRING` | App Insights agent |
 | Database | via datasource chain (§1) | Per-env logins (`api_uat`, `api_prod`) → `techaid-database-operations` |
 
@@ -157,7 +156,6 @@ Secret-typed values show as `secretRef`, not plaintext. Real credential values l
 |----------|-------|-----|
 | `zonky.test.database.provider` | `zonky` | Embedded Postgres **binaries**, not the default Docker provider — DB tests run without a Docker daemon, locally and in CI |
 | `auth0.token-attribute` / issuer | `https://test.example.com` (+ `/`) | Dummy values so beans initialize without real Auth0 |
-| `auth.admin-secret` | `password` | Enables admin-token test paths |
 | `gmail.*` | empty / `enabled: false` | No email from tests |
 | `spring.graphql.schema.inspection.enabled` | `false` | Same Kotlin 2.x inspector crash; TODO comment in file |
 

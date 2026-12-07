@@ -52,9 +52,9 @@ http.authorizeHttpRequests { it.anyRequest().permitAll() }
 
 ### The auth stack (order of evaluation)
 
-1. **`TokenAuthenticationFilter`** (`cta/auth/TokenAuthenticationFilter.kt`) — checks the `X-Auth-Admin-Secret` header (name configured on `AuthService` via `auth.admin-header`, `AuthService.kt:10`). If present and matching `auth.admin-secret` (constant-time compare, `AuthService.kt:23`), grants a synthetic superuser with the full authority set (`read/write/delete` on `kits/donors/users/organisations`). A present-but-wrong token returns 401 immediately.
-2. **Auth0 JWT resource server** — validates bearer tokens against the Auth0 issuer + audience (`AudienceValidator`). `Auth0TokenConverter` (`SecurityConfig.kt:106`) copies the JWT's `permissions` claim into Spring authorities, so `@PreAuthorize("hasAnyAuthority('write:organisations')")` checks Auth0 permissions directly.
-There is no third path: `SecretAuthenticationFilter` and Spring's session form login on `/login` are both gone (form login switched off in #386, removed in #387), so the API mints no sessions.
+1. **Auth0 JWT resource server** — validates bearer tokens against the Auth0 issuer + audience (`AudienceValidator`). `Auth0TokenConverter` (`SecurityConfig.kt:106`) copies the JWT's `permissions` claim into Spring authorities, so `@PreAuthorize("hasAnyAuthority('write:organisations')")` checks Auth0 permissions directly.
+
+There is no other path. `SecretAuthenticationFilter` and Spring's session form login on `/login` are both gone (form login switched off in #386, removed in #387), so the API mints no sessions. There is also **no shared-secret route**: the `X-Auth-Admin-Secret` superuser header (`TokenAuthenticationFilter` + `AuthService`) was removed in 2026-12, once the permission split (#348) was in production and telemetry showed no caller; the header is now ignored like any other. `PublicSurfaceAuthorizationTest` pins that it grants nothing. Every caller authenticates with an Auth0 token.
 
 ### Resolver-side helpers
 

@@ -29,9 +29,6 @@ services:
       TOKEN_ATTRIBUTE: ${TOKEN_ATTRIBUTE}
       DEV_APP: "https://app-testing.communitytechaid.org.uk/"
       TYPEFORM_KEY: ${TYPEFORM_KEY}
-      # Required: the app refuses to start without it (RequiredConfigurationCheck). It grants full
-      # authorities via the X-Auth-Admin-Secret header, so use a long random local-only value.
-      AUTH_ADMIN_SECRET: ${AUTH_ADMIN_SECRET:?set AUTH_ADMIN_SECRET in .env}
     command: []
     volumes:
       - ./src/main/resources/application-local.yml:/app/config/application-local.yml:ro
