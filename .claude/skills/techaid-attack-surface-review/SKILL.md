@@ -84,7 +84,7 @@ throttled), `submitEqualities` (anonymous, scoped to one request, per-IP throttl
 the `native-equalities-form` flag, by design), `post` (published only for callers without
 `read:content`); `createReferringOrganisationContact` is STAFF-ONLY since #303 (the public form
 routes unknown referees to Typeform); HTTP `/`, `/actuator/health|info`, `/typeform/hook`
-(HMAC, constant-time), `/login` 404 unless `AUTH_FORM_LOGIN_ENABLED=true` (#386). Introspection
+(HMAC, constant-time), `/login` 404 (form login switched off in #386, removed in #387). Introspection
 is off (`GraphQlIntrospectionDisabledTest`).
 
 | # | Sev | Finding | Status |
