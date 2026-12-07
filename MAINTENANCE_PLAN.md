@@ -81,7 +81,7 @@ Branch strategy: work on `dev`, PR to `master` when each tier or group is done.
 ### S1 — Default admin secret (Critical)
 - [x] **File:** `src/main/resources/application.yml` ~line 137
 - [x] Remove fallback default: `${AUTH_ADMIN_SECRET:password}` → `${AUTH_ADMIN_SECRET}` (no default)
-- [ ] Verify app fails to start cleanly if `AUTH_ADMIN_SECRET` is not set (manual check at next deploy)
+- [x] ~~Verify app fails to start cleanly if `AUTH_ADMIN_SECRET` is not set~~ — superseded 2026-12: the admin secret and its `X-Auth-Admin-Secret` header route were removed, so `AUTH_ADMIN_SECRET` is no longer read
 - [x] `.env.sample` updated — `AUTH_ADMIN_SECRET=<your_admin_secret>` added as placeholder
 
 ### S2 — Default DB password in source control (Critical)

@@ -8,16 +8,16 @@ import org.springframework.stereotype.Component
 /**
  * Fails startup, loudly and by name, when required configuration is absent.
  *
- * `application.yml` has three placeholders with no default: `TOKEN_ATTRIBUTE`,
- * `AUTH_ADMIN_SECRET` and `HOSTNAME`. The platform always supplies `HOSTNAME`; the other two come
- * from the container app (a plain value and a secretRef respectively).
+ * `application.yml` has placeholders with no default, among them `TOKEN_ATTRIBUTE` and
+ * `HOSTNAME`. The platform always supplies `HOSTNAME`; `TOKEN_ATTRIBUTE` comes from the container
+ * app. `AUTH0_ALLOWED_CLIENTS` defaults to empty, which would reject every token, so it is checked
+ * here too.
  *
- * The missing defaults are deliberate and must stay. `AUTH_ADMIN_SECRET` especially:
- * `X-Auth-Admin-Secret` grants full authorities, so a default — and an empty default above all —
- * would fail *open*. Refusing to serve is correct.
+ * The missing defaults are deliberate and must stay: a value that silently defaults would hide a
+ * misconfigured deploy. Refusing to serve is correct.
  *
  * What is not correct is *when* the absence is noticed. `spring.main.lazy-initialization: true`
- * defers `authService` until the first request that touches the security chain, so a missing value
+ * defers the beans that read these values until the first request that needs them, so a missing value
  * looks like this:
  *
  *     Started ApplicationKt in 11.498 seconds      <- container reports healthy
@@ -25,14 +25,14 @@ import org.springframework.stereotype.Component
  *
  * A container that starts and then fails every request is the worst shape a deploy can take: the
  * startup log says success, only the liveness probe disagrees, and the stack trace names
- * `WebSecurityConfiguration` rather than the variable that is actually absent.
+ * a bean rather than the variable that is actually absent.
  *
  * `@Lazy(false)` opts this bean out of the global lazy initialisation, so the check runs during
  * context refresh and the application refuses to start at all.
  *
  * NOTE it asserts on the resolved SPRING PROPERTY, not on the environment variable name. The two
- * are not interchangeable: `application-test.yml` sets `auth.admin-secret` and
- * `auth0.token-attribute` directly, so the variables are absent there while the application is
+ * are not interchangeable: `application-test.yml` sets `auth0.token-attribute` and
+ * `auth0.allowed-clients` directly, so the variables are absent there while the application is
  * correctly configured. Checking variable names broke all 48 context-loading tests.
  */
 @Component
@@ -51,8 +51,7 @@ class RequiredConfigurationCheck(
         check(missing.isEmpty()) {
             "Missing required configuration: " +
                 missing.entries.joinToString(", ") { (property, variable) -> "$property (set $variable)" } +
-                ". These have no default in application.yml, deliberately - AUTH_ADMIN_SECRET " +
-                "grants full authorities via X-Auth-Admin-Secret, so defaulting it would fail open. " +
+                ". These have no usable default in application.yml, deliberately. " +
                 "Set them on the container app rather than adding defaults here."
         }
 
@@ -86,7 +85,6 @@ class RequiredConfigurationCheck(
         val REQUIRED =
             mapOf(
                 "auth0.token-attribute" to "TOKEN_ATTRIBUTE",
-                "auth.admin-secret" to "AUTH_ADMIN_SECRET",
                 // The azp allow-list (SecurityConfig.AuthorisedPartyValidator). Empty would
                 // reject every token, so name it at startup instead of serving 401s.
                 "auth0.allowed-clients" to "AUTH0_ALLOWED_CLIENTS",

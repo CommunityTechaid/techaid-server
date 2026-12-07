@@ -55,13 +55,10 @@ curl -X POST \
 Runs the API and Postgres in Docker on your machine, for use with the dashboard's `npx ng serve`
 (see the dashboard README, "Option A"). All ports are bound to `127.0.0.1` only.
 
-1. Copy the sample config and set a local admin secret:
+1. Copy the sample config:
    ```bash
    cp .env.sample .env
-   # then set AUTH_ADMIN_SECRET in .env to a long random value, e.g. `openssl rand -hex 32`
    ```
-   The app refuses to start without `AUTH_ADMIN_SECRET`. It grants full access via the
-   `X-Auth-Admin-Secret` header, so never reuse the UAT/production value.
 2. Start the containers (`-d` runs them in the background):
    ```bash
    docker compose up -d --build

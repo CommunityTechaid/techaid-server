@@ -15,9 +15,6 @@ auth0:
   client-secret: ''
   allowed-clients: test-dashboard-client
 
-auth:
-  admin-secret: password
-
 spring:
   # NOTE: spring.graphql.schema.inspection.enabled is deliberately NOT overridden here.
   # It used to be, which was a leftover from before #105 - back then this file REPLACED
