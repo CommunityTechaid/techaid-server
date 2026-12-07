@@ -91,6 +91,27 @@ class AccessLogEmissionTest {
     }
 
     @Test
+    fun `response_content_length is the size of the body actually sent (#430)`() {
+        val body =
+            mockMvc
+                .perform(get("/actuator/health"))
+                .andReturn()
+                .response.contentAsByteArray
+
+        val marker = requireNonNull(appender.list.single().marker, "access log line has no structured marker").toString()
+        val logged =
+            requireNonNull(
+                Regex("""response_content_length=(\d+)""").find(marker),
+                "access log marker has no response_content_length: $marker",
+            ).groupValues[1]
+                .toInt()
+
+        assertTrue(body.isNotEmpty(), "the health endpoint should return a body")
+        // It was read after copyBodyToResponse(), which empties the cache, so it was always 0.
+        assertEquals(body.size, logged, "response_content_length must match the bytes sent: $marker")
+    }
+
+    @Test
     fun `unknown paths are access logged too, since the filter outranks UnknownPathFilter`() {
         mockMvc.perform(get("/wp-admin.php"))
 

@@ -42,6 +42,8 @@ class AccessLoggingFilter : OncePerRequestFilter() {
         try {
             filterChain.doFilter(request, wrappedResponse)
         } finally {
+            // Read the size first: copyBodyToResponse() empties the cache, after which it is 0.
+            val responseContentLength = wrappedResponse.contentSize
             wrappedResponse.copyBodyToResponse()
             val durationMs = System.currentTimeMillis() - startMs
             val queryString = request.queryString
@@ -58,7 +60,7 @@ class AccessLoggingFilter : OncePerRequestFilter() {
                     "full_path" to fullPath,
                     "status" to wrappedResponse.status,
                     "request_content_length" to request.contentLengthLong,
-                    "response_content_length" to wrappedResponse.contentSize,
+                    "response_content_length" to responseContentLength,
                     "duration_ms" to durationMs,
                     "remote_ip" to remoteIp,
                     "user_agent" to (request.getHeader("User-Agent") ?: ""),
