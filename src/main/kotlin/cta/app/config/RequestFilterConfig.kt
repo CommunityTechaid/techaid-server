@@ -5,7 +5,6 @@ import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import mu.KotlinLogging
 import net.logstash.logback.marker.Markers
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.web.servlet.FilterRegistrationBean
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -23,10 +22,8 @@ class RequestFilterConfig {
     }
 
     @Bean
-    fun unknownPathFilterRegistration(
-        @Value("\${auth.form-login-enabled:false}") formLoginEnabled: Boolean,
-    ): FilterRegistrationBean<UnknownPathFilter> {
-        val registration = FilterRegistrationBean(UnknownPathFilter(formLoginEnabled))
+    fun unknownPathFilterRegistration(): FilterRegistrationBean<UnknownPathFilter> {
+        val registration = FilterRegistrationBean(UnknownPathFilter())
         registration.order = Int.MIN_VALUE + 1
         return registration
     }
@@ -82,16 +79,12 @@ class AccessLoggingFilter : OncePerRequestFilter() {
     }
 }
 
-class UnknownPathFilter(
-    formLoginEnabled: Boolean,
-) : OncePerRequestFilter() {
-    // /login is only a real path while the form-login fallback is on (SecurityConfig.filterChain).
+class UnknownPathFilter : OncePerRequestFilter() {
     private val allowedPrefixes =
-        listOfNotNull(
+        listOf(
             "/",
             "/graphql",
             "/actuator",
-            "/login".takeIf { formLoginEnabled },
             "/error",
             "/typeform/hook",
         )

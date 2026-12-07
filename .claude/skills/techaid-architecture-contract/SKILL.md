@@ -54,7 +54,7 @@ http.authorizeHttpRequests { it.anyRequest().permitAll() }
 
 1. **`TokenAuthenticationFilter`** (`cta/auth/TokenAuthenticationFilter.kt`) — checks the `X-Auth-Admin-Secret` header (name configured on `AuthService` via `auth.admin-header`, `AuthService.kt:10`). If present and matching `auth.admin-secret` (constant-time compare, `AuthService.kt:23`), grants a synthetic superuser with the full authority set (`read/write/delete` on `kits/donors/users/organisations`). A present-but-wrong token returns 401 immediately.
 2. **Auth0 JWT resource server** — validates bearer tokens against the Auth0 issuer + audience (`AudienceValidator`). `Auth0TokenConverter` (`SecurityConfig.kt:106`) copies the JWT's `permissions` claim into Spring authorities, so `@PreAuthorize("hasAnyAuthority('write:organisations')")` checks Auth0 permissions directly.
-3. **`SecretAuthenticationFilter`** — form-login path for the minimal admin pages (`/login`).
+There is no third path: `SecretAuthenticationFilter` and Spring's session form login on `/login` are both gone (form login switched off in #386, removed in #387), so the API mints no sessions.
 
 ### Resolver-side helpers
 
@@ -81,7 +81,7 @@ Public surfaces must also constrain their input shape: `referringOrganisationsPu
 The current allow-list (`RequestFilterConfig.kt:79`; prefix match — `/x` also admits `/x/...`):
 
 ```
-"/", "/graphql", "/actuator", "/login", "/error", "/typeform/hook"
+"/", "/graphql", "/actuator", "/error", "/typeform/hook"
 ```
 
 **Why:** the API is directly internet-facing; scanners hammer it with `/wp-admin`, `/.env`, etc. Rejecting unknown paths in a cheap filter keeps that noise out of Spring MVC, the error handler, and the logs' signal.
