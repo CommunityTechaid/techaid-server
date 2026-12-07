@@ -6,7 +6,7 @@ buildscript {
          * More likely to be limited by the version of the all-open plugin @
          * https://mvnrepository.com/artifact/org.jetbrains.kotlin/kotlin-maven-allopen
          */
-        kotlinVersion = '2.4.21' //Updated Oct. 2026 (was 2.3.21). Matches the Boot 4.2.0 BOM (no ext['kotlin.version'] override - see the note below)
+        kotlinVersion = '2.5.0' //Updated Oct. 2026 (was 2.3.21). Matches the Boot 4.2.0 BOM (no ext['kotlin.version'] override - see the note below)
         // Versions @ https://github.com/spring-projects/spring-boot/releases
         springBootVersion = '4.2.0' //Updated Dec. 2026 (was 4.1.2): Tomcat 11.0.29+ for CVEs (ops-private #58-#65)
 
