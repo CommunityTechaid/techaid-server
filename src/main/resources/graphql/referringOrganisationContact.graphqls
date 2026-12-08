@@ -130,6 +130,31 @@ extend type Query {
     referringOrganisationContactsPublic(where: ReferringOrganisationContactPublicWhereInput!, orderBy: [KeyValuePair!]): [ReferringOrganisationContactPublic]
     referringOrganisationContacts(where: ReferringOrganisationContactWhereInput!, orderBy: [KeyValuePair!]): [ReferringOrganisationContact!]!
     referringOrganisationContact(where: ReferringOrganisationContactWhereInput!): ReferringOrganisationContact
+    "Audit history of one referee, oldest first. Needs app:admin or admin:referees (#266)"
+    referringOrganisationContactAudits(where: Long!): [ReferringOrganisationContactRevision!]
+}
+
+"""
+A referee as it stood at one audit revision. Flat: no notes, requests or live counts.
+The organisation isn't audited, so its name is its CURRENT name; the id says which one it was.
+Null name if the organisation has since been deleted.
+"""
+type ReferringOrganisationContactSnapshot {
+    id: ID
+    fullName: String
+    email: String
+    phoneNumber: String
+    address: String
+    archived: Boolean
+    referringOrganisationId: ID
+    referringOrganisationName: String
+}
+
+type ReferringOrganisationContactRevision {
+    entity: ReferringOrganisationContactSnapshot
+    revision: CustomRevisionInfo
+    "ADD, MOD or DEL"
+    type: String
 }
 
 extend type Mutation {

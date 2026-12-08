@@ -221,6 +221,7 @@ object DevTechWildcard {
             "delete:organisations",
             "admin:organisations",
             "admin:donorParents",
+            "admin:referees",
             "admin:kits",
         )
 
