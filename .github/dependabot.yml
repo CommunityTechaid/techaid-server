@@ -18,6 +18,11 @@
 # project rather than a patch (see the dependency-currency issue): Spring Boot, Kotlin and
 # QueryDSL. Without that, this file would open the same unmergeable Boot 4 PR every week and
 # train everyone to ignore Dependabot.
+#
+# cooldown: 7 days on every ecosystem. A new release must be a week old before Dependabot proposes
+# it, which sidesteps most poisoned releases (they are usually pulled within days). Security
+# updates ignore cooldown, so urgent fixes still arrive at once. Hand installs by Claude Code are
+# held to the same rule by .claude/hooks/package-age-guard.mjs.
 version: 2
 updates:
   - package-ecosystem: gradle
@@ -28,6 +33,8 @@ updates:
       time: "07:00"
       timezone: Europe/London
     target-branch: dev
+    cooldown:
+      default-days: 7  # supply-chain cooldown; security updates are exempt
     open-pull-requests-limit: 5
     labels:
       - dependencies
@@ -83,6 +90,8 @@ updates:
       interval: monthly
       timezone: Europe/London
     target-branch: dev
+    cooldown:
+      default-days: 7  # supply-chain cooldown; security updates are exempt
     open-pull-requests-limit: 3
     labels:
       - dependencies
@@ -105,6 +114,8 @@ updates:
       interval: monthly
       timezone: Europe/London
     target-branch: dev
+    cooldown:
+      default-days: 7  # supply-chain cooldown; security updates are exempt
     open-pull-requests-limit: 2
     labels:
       - dependencies
