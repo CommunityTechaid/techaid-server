@@ -6,7 +6,7 @@ buildscript {
          * More likely to be limited by the version of the all-open plugin @
          * https://mvnrepository.com/artifact/org.jetbrains.kotlin/kotlin-maven-allopen
          */
-        kotlinVersion = '2.4.21' //Updated Oct. 2026 (was 2.3.21). Matches the Boot 4.2.0 BOM (no ext['kotlin.version'] override - see the note below)
+        kotlinVersion = '2.5.0' //Updated Dec. 2026 (was 2.4.21). AHEAD of the Boot 4.2.0 BOM (2.4.21) - see the ext['kotlin.version'] override below
         // Versions @ https://github.com/spring-projects/spring-boot/releases
         springBootVersion = '4.2.0' //Updated Dec. 2026 (was 4.1.2): Tomcat 11.0.29+ for CVEs (ops-private #58-#65)
 
@@ -28,8 +28,8 @@ buildscript {
 plugins {
     id 'org.springframework.boot' version '4.2.0'
     id 'io.spring.dependency-management' version '1.1.7'
-    id 'org.jetbrains.kotlin.jvm' version '2.4.21'
-    id 'org.jetbrains.kotlin.plugin.spring' version '2.4.21'
+    id 'org.jetbrains.kotlin.jvm' version '2.5.0'
+    id 'org.jetbrains.kotlin.plugin.spring' version '2.5.0'
     id 'org.jlleitschuh.gradle.ktlint' version '14.2.0'
 }
 
@@ -74,14 +74,15 @@ java { sourceCompatibility = JavaVersion.VERSION_17 }
 ext['postgresql.version'] = '42.7.14'
 
 /*
- * No ext['kotlin.version'] override: the Boot 4.2.0 BOM manages Kotlin 2.4.21, the same as
- * `kotlinVersion` above. `kotlinVersion` governs the COMPILER (the Gradle plugin and the
- * allopen/noarg classpath); the BOM governs kotlin-reflect (the Kotlin plugin aligns
- * kotlin-stdlib to the compiler, but not kotlin-reflect). The old 2.4.20 override, left behind
- * when the compiler moved to 2.4.21, shipped kotlin-reflect 2.4.20 next to stdlib 2.4.21.
- * If `kotlinVersion` moves ahead of the BOM again, add the override back at the same version.
- * KotlinRuntimeVersionTest fails while the two disagree.
+ * The Boot 4.2.0 BOM manages Kotlin 2.4.21, behind `kotlinVersion` above. `kotlinVersion`
+ * governs the COMPILER (the Gradle plugin and the allopen/noarg classpath); the BOM governs
+ * kotlin-reflect (the Kotlin plugin aligns kotlin-stdlib to the compiler, but not
+ * kotlin-reflect). Without this override kotlin-reflect ships at the BOM's 2.4.21 next to
+ * stdlib 2.5.0. It reads `kotlinVersion` so the two cannot drift apart again (a stale 2.4.20
+ * override once shipped reflect 2.4.20 next to stdlib 2.4.21). Remove it once the Boot BOM
+ * manages `kotlinVersion` or newer. KotlinRuntimeVersionTest fails while the two disagree.
  */
+ext['kotlin.version'] = kotlinVersion
 
 /*
  * Flyway: the Boot 4.1 BOM manages 12.4.0; this takes the newest 12.x, which is also what the
