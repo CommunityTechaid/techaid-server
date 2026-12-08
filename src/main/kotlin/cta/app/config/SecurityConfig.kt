@@ -222,6 +222,7 @@ object DevTechWildcard {
             "admin:organisations",
             "admin:donorParents",
             "admin:referees",
+            "admin:donors",
             "admin:kits",
         )
 
