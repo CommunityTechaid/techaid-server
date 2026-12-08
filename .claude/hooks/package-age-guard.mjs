@@ -56,12 +56,25 @@ function deny(reason) {
 }
 
 // Split a shell command into simple commands on ; && || | and newlines, then into words.
-// Good enough for the commands Claude writes; quoting is honoured for spaces only.
+// Heredoc bodies and quoted strings are dropped first: they are data (commit messages, file
+// contents), not commands, so a word like "npm" inside them must not trip the guard.
 function segments(command) {
-  return command
+  const code = command
+    .replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2\s*(?=\n|$)/g, ' ')
+    .replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, ' Q ');
+  return code
     .split(/&&|\|\||[;|\n]/)
-    .map((s) => (s.match(/"[^"]*"|'[^']*'|\S+/g) || []).map((w) => w.replace(/^["']|["']$/g, '')))
+    .map((s) => s.match(/\S+/g) || [])
     .filter((words) => words.length > 0);
+}
+
+// The program a simple command runs: `npm`, `npx`, or a path ending in one of them
+// (`/usr/bin/npm`, `C:\...\npm.cmd`). Prose such as "npm/npx" is not a path to npx.
+function programName(word) {
+  const m = (word || '').match(/^(?:(.*)[\\/])?(npm|npx)(?:\.cmd|\.exe)?$/i);
+  if (!m) return null;
+  if (m[1] !== undefined && /^(npm|npx)$/i.test(m[1])) return null;
+  return m[2].toLowerCase();
 }
 
 function flagAge(words) {
@@ -103,8 +116,8 @@ for (const words of segments(command)) {
   // Skip leading env assignments and wrappers such as `rtk`.
   let i = 0;
   while (i < words.length && (/^\w+=/.test(words[i]) || words[i] === 'rtk')) i++;
-  const tool = (words[i] || '').replace(/\.(cmd|exe)$/i, '').split(/[\\/]/).pop();
-  if (tool !== 'npm' && tool !== 'npx') continue;
+  const tool = programName(words[i]);
+  if (!tool) continue;
 
   const rest = words.slice(i + 1);
   const positional = rest.filter((w) => !w.startsWith('-'));
