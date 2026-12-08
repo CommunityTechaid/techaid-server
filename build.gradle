@@ -95,11 +95,11 @@ ext['flyway.version'] = '12.11.0'
 
 /*
  * Embedded Tomcat: the Boot 4.2.0 BOM still manages 11.0.27, which the daily image scan flags
- * (ops-private #58-#65, fixed in 11.0.29). Overriding the BOM property moves every
+ * (ops-private #58-#65 and #68, fixed in 11.0.30). Overriding the BOM property moves every
  * org.apache.tomcat.embed artifact together. TomcatVersionTest fails if this is lost. Remove it
- * once the Boot BOM manages 11.0.29 or newer.
+ * once the Boot BOM manages 11.0.30 or newer.
  */
-ext['tomcat.version'] = '11.0.29'
+ext['tomcat.version'] = '11.0.30'
 
 repositories {
     mavenCentral()
