@@ -1,6 +1,6 @@
 # techaid-server skill library
 
-Fourteen skills that carry this project's operational knowledge — how to build, change,
+Sixteen skills that carry this project's operational knowledge — how to build, change,
 debug, deploy, and advance techaid-server. AI sessions load them automatically by
 description; humans: start with the routing table below. Each skill ends with a
 **Provenance and maintenance** section — re-verify volatile facts there before relying
@@ -22,6 +22,7 @@ on them.
 | Flyway migrations, Postgres access, backups, DDL | `techaid-database-operations` |
 | CI, images, UAT deploys, revisions, scaling, day-2 ops | `techaid-deploy-and-operate` |
 | Promoting to production / rollback / main merge | `techaid-prod-promotion-campaign` |
+| Release notes for the team: what's pending in UAT, what's going out | `techaid-release-notes` |
 | Committing, PRs, releasing, approval gates | `techaid-change-control` |
 | Fresh machine setup, build failures, running locally | `techaid-build-and-env` |
 | "What should we work on next?" — vetted open candidates | `techaid-roadmap-and-frontier` |
@@ -43,6 +44,7 @@ on them.
 | `techaid-diagnostics-and-observability` | Measure instead of eyeball: KQL cookbook, alert inventory, tested scripts in `scripts/` |
 | `techaid-validation-and-qa` | Red/green TDD rule, test infrastructure, the certified test inventory, acceptance ladder |
 | `techaid-prod-promotion-campaign` | Decision-gated, command-level runbook for promoting UAT to production and rolling back |
+| `techaid-release-notes` | Team-facing release notes for everything in UAT not yet in production, across both repos |
 | `techaid-investigation-methodology` | The evidence bar: instrument first, predictions before checks, idea lifecycle |
 | `techaid-roadmap-and-frontier` | Vetted open improvement candidates with first steps and falsifiable milestones |
 
