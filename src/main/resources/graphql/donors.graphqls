@@ -93,6 +93,32 @@ extend type Query {
     donorsConnection(page: PaginationInput, where: DonorWhereInput): DonorPage
     donors(where: DonorWhereInput!, orderBy: [KeyValuePair!]): [Donor!]!
     donor(where: DonorWhereInput!): Donor
+    "Audit history of one donor, oldest first. Needs app:admin or admin:donors (#266)"
+    donorAudits(where: Long!): [DonorRevision!]
+}
+
+"""
+A donor as it stood at one audit revision. Flat: no kits or counts. `referral` is left out (the
+dashboard doesn't show it). The parent donor isn't audited, so its name is its CURRENT name; the
+id says which one it was. Null name if the parent has since been deleted; both null if none.
+"""
+type DonorSnapshot {
+    id: ID
+    name: String
+    email: String
+    phoneNumber: String
+    postCode: String
+    isLeadContact: Boolean
+    archived: Boolean
+    donorParentId: ID
+    donorParentName: String
+}
+
+type DonorRevision {
+    entity: DonorSnapshot
+    revision: CustomRevisionInfo
+    "ADD, MOD or DEL"
+    type: String
 }
 
 extend type Mutation {
