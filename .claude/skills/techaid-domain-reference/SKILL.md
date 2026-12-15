@@ -58,6 +58,31 @@ Key fields on `Kit`: `type`, `status`, `model`/`make`/`deviceVersion`, `serialNo
 
 **Kit ↔ request assignment:** `Kit.deviceRequest` FK; `DeviceRequest.addKit/removeKit` maintain both sides. Bulk assignment: mutation `assignKitsToDeviceRequest(deviceRequestId, kitIds)` moves kits (detaching them from any previous request). `DeviceRequest.kitCount` is a `@Formula` subquery count.
 
+**Status guards** (`services/*GuardService.kt`). Three server-side checks run when a kit's status changes. Each has a feature flag that means ENFORCE, seeded **off = shadow mode**: the change is checked and logged, but allowed. When the flag is on, the save is rejected. (One block per guard; if this list grows much, a table may read better again.)
+
+**`WipeCertGuardService`** (#68)
+- **Flag:** `wipe-cert-enforcement` (seeded by V26.07.20.1000)
+- **Blocks moving into:** `PROCESSING_OS_INSTALLED`, `PROCESSING_STORED`, the 3 `ALLOCATION_*`, `DISTRIBUTION_DELIVERED`; and assigning the kit to a request
+- **Applies to:** drive-bearing kits (`LAPTOP`, `DESKTOP`, `ALLINONE`) with no `wipeCertReference` and no `wipeCertExemption` (e.g. `NO_DRIVE`)
+- **Called from:** `updateKit`, `updateKits`, `autoUpdateKit`, the REQUEST_COMPLETED cascade, `assignKitsToDeviceRequest`
+- **Error to the client:** `WipeCertMissingException` → BAD_REQUEST
+
+**`BlockingFlagGuardService`** (#90)
+- **Flag:** `blocking-flag-enforcement` (seeded by V26.07.22.1100)
+- **Blocks moving into:** the 3 `ALLOCATION_*`, `DISTRIBUTION_DELIVERED`; and assigning the kit to a request
+- **Applies to:** any kit with a blocking sub-status flag ticked (`wipeFailed`, `installationOfOSFailed`, `needsFurtherInvestigation`, `needsSparePart`, `lockedToUser`)
+- **Called from:** same as the wipe-cert guard
+- **Error to the client:** `BlockingFlagSetException` → BAD_REQUEST
+
+**`BatteryHealthGuardService`** (#264)
+- **Flag:** `battery-health-enforcement` (seeded by V26.11.04.1000)
+- **Blocks moving into:** the 3 `ALLOCATION_*` only (`DISTRIBUTION_DELIVERED` stays open)
+- **Applies to:** `LAPTOP`, `TABLET`, `SMARTPHONE` with battery health ≤ 50 (`THRESHOLD_PERCENT`) or no reading
+- **Called from:** kit mutations only: `updateKit`, `updateKits`, `autoUpdateKit`
+- **Error to the client:** `BatteryHealthTooLowException`; no dedicated handler yet, so it reaches signed-in staff through `CustomErrorHandlerConfig`
+
+The dashboard mirrors these on the device form, the Update Scanner and Bulk Update (dashboard #232, #449), but the server is the enforcement point.
+
 **Audit:** `@Audited` with audit tables `kit_audit_trail`, `donors_audit_trail`, `device_requests_audit_trail`, `referring_organisations*_audit_trail`, `donorParents_audit_trail`; revision metadata in `custom_rev_info` where `CustomRevisionEntityListener` stamps `customUser = "email|name"` of the acting user. JSONB fields, formula counts, and note collections are `@NotAudited`.
 
 **Kit equality:** `equals`/`hashCode` are id-based; kits are persisted before entering sets, so hashes are stable.
@@ -79,14 +104,20 @@ Key fields on `Kit`: `type`, `status`, `model`/`make`/`deviceVersion`, `serialNo
 
 ### Two-step intake protocol (the `correlationId` dance)
 
-1. Public form calls `createDeviceRequest` (no auth). Server checks the contact's open-request count against `DEVICE_REQUEST_LIMIT = 3` (constant in `DeviceRequestMutations.kt`; throws `ExceededDeviceRequestLimitException` → GraphQL BAD_REQUEST). The request is saved `NEW` with a random `correlationId` (`Random.nextLong(1, MAX)`), which marks it "equalities data pending".
+1. Public form calls `createDeviceRequest` (no auth). Checks run in this order:
+   - **per-IP throttle** (`PublicCreateThrottle`; staff exempt);
+   - **the referee's open-request cap, per borough group** (`RefereeRequestLimitService`, dashboard #179): the group's limit, or an organisation-level exception, counted only against that group's boroughs. Falls back to `DEFAULT_REQUEST_LIMIT = 3` overall when `borough-availability-rules` is off or no group governs the borough. Throws `ExceededDeviceRequestLimitException` → BAD_REQUEST, naming the scope (e.g. "in Tower Hamlets");
+   - **the organisation's yearly membership allowance** (#311, `MembershipLimitReachedException`);
+   - **the requested device types must be offered in the borough** (#367, `DeviceTypeNotOfferedException`).
+
+   The request is then saved `NEW` with a random `correlationId` (`Random.nextLong(1, MAX)`), which marks it "equalities data pending".
 2. The applicant is sent to a Typeform (equalities monitoring form) carrying `corr_id` as a hidden field.
 3. Typeform POSTs to `/typeform/hook` (`TypeformWebhookController`). The HMAC-SHA256 signature header `Typeform-Signature` is verified against `TYPEFORM_KEY` (constant-time compare). On match by `corr_id`: status → `PROCESSING_EQUALITIES_DATA_COMPLETE`, `correlationId` cleared, acknowledgement email sent.
 4. Sweeper `DeclineIncompleteDeviceRequests` (`@Scheduled(cron = "0 */20 * * * *", zone = "UTC")` — every 20 min) finds requests still holding a `correlationId` older than 20 minutes, sets `REQUEST_DECLINED`, clears the id, and emails the contact a declined notice. So: **a request that never completes the Typeform is auto-declined within ~20–40 minutes.**
 
 `correlationId` is `@NotAudited`; a non-null value always means "Typeform pending".
 
-**Known accepted risk (as of 2026-07-03, parked):** `createReferringOrganisationContact` is also public and dedupes only on exact (fullName, email, org) — a caller can mint a fresh contact to sidestep the 3-request limit. Details in **techaid-failure-archaeology**.
+**Contact minting (closed):** `createReferringOrganisationContact` used to be public and deduped only on exact (fullName, email, org), so a caller could mint a fresh contact to sidestep the cap (accepted risk, 2026-07-03). It has been staff-only since #303 (2026-10-24; now `app:admin` or `write:referees`, #348). History in **techaid-failure-archaeology**.
 
 ### Request payload fields
 
@@ -113,12 +144,20 @@ In `updateDeviceRequest`, when status transitions *to* `REQUEST_COMPLETED` (from
 - **"Open request" has exactly one definition: `CLOSED_REQUEST_STATUSES` in `DeviceRequestModels.kt`** — a request is closed iff its status is `REQUEST_COMPLETED`, `REQUEST_DECLINED` or `REQUEST_CANCELLED`; everything else is open. Its twin `CLOSED_REQUEST_STATUSES_SQL` is the same set as a SQL literal, because Hibernate `@Formula` and Spring Data `@Query` are annotations whose arguments must be compile-time constants and enum property access is not one (a `const val` string is). Don't reintroduce a hardcoded status list — use one of those two. `RequestCountSemanticsTest` asserts the SQL literal and the Kotlin set never drift.
 - **`REQUEST_COLLECTION_DELIVERY_FAILED` is OPEN.** Settled by the team on 2026-07-30 (Cat Smith, Steve Woolnough, Mahi Nair — issue #120): the referrer gets two weeks to rebook, the device stays assigned until they do, and only then is the request closed by hand — so it should keep consuming one of their three slots and keep the onus on them. PR #118 assumed the opposite (closed) and was reverted in #121; the settled answer went the other way, bringing the demand query and the delivery-slots screen up to match the formulas rather than the reverse.
 - `ReferringOrganisation`: name, website, phoneNumber, `archived` (Y/N). `requestCount` `@Formula` counts **open** requests across its contacts. It counted only `status='NEW'` until PR #113; since `NEW` is transient (nothing rests in it), that rendered 0 for every organisation.
-- `ReferringOrganisationContact`: fullName, email, phoneNumber, address, `archived`. Its `requestCount` `@Formula` applies the same closed set to that one contact, and **this is the count the 3-request limit checks** (`DEVICE_REQUEST_LIMIT`). The org-level and contact-level formulas must be kept in step — the same field name has to mean the same thing at both levels (PR #113).
-- The three places that draw the open/closed line, all now sharing the constant: `DeviceRequestRepository.requestCount()` (system-wide outstanding device demand, the dashboard landing page), the two `requestCount` `@Formula` fields (org/contact records **and** the 3-request cap), and `DeliveryAdminQueries` (`matchedRequestOpen`, the "closed" badge on the delivery-slots screen).
+- `ReferringOrganisationContact`: fullName, email, phoneNumber, address, `archived`. Its `requestCount` `@Formula` applies the same closed set to that one contact, and **this is the count the per-referee request cap checks** (`RefereeRequestLimitService`). The org-level and contact-level formulas must be kept in step — the same field name has to mean the same thing at both levels (PR #113).
+- The three places that draw the open/closed line, all now sharing the constant: `DeviceRequestRepository.requestCount()` (system-wide outstanding device demand, the dashboard landing page), the two `requestCount` `@Formula` fields (org/contact records **and** the per-referee request cap), and `DeliveryAdminQueries` (`matchedRequestOpen`, the "closed" badge on the delivery-slots screen).
 - Public typeahead surfaces (both unauthenticated, both return **projections**, not entities):
   - `referringOrganisationsPublic(where: ReferringOrganisationPublicWhereInput)` → `{id, name}` only; filter restricted to `name` + `archived` (tightened 2026-07, PR #48). Since #352 an anonymous caller gets only a name `_contains` of 3+ characters and a per-IP budget (staff scopes are exempt from both), and every caller gets at most 50 results, ordered by name.
   - `referringOrganisationContactsPublic(where: ReferringOrganisationContactPublicWhereInput)` → `{id, fullName}` only; filter allows `email`, nested `referringOrganisation`, `archived`, AND/OR/NOT — the public form uses email lookup to find an existing referee (*inferred*).
 - `createReferringOrganisationContact` is staff-only (`write:referees` or `app:admin`; the public form sends unknown referees to a Typeform); returns the existing contact if (fullName, email, org) matches. `createReferringOrganisation` is **not** public (requires `write:organisations`; the form's inline org-creation path was removed from the dashboard 2026-07).
+
+### Membership (#311) (`MembershipAllowanceService`, `MembershipModels.kt`)
+- **Tiers:** `FREE` 10, `TIER_1` 20, `TIER_2` 40, `TIER_3` uncapped (requests per membership year).
+- **Stored on `ReferringOrganisation`:** `membershipTier` (default `FREE`), `membershipStartDate`, `membershipEndDate` (paid tiers; null = start + 1 year).
+- **The year:** a paid tier counts only inside its own [start, end] dates. `FREE`, and a paid tier that has lapsed or not yet started, uses the rolling **1 February** year (Europe/London dates). Worked out on read, with no job; the stored tier is never changed by a lapse.
+- **What counts:** every request created in the period except `REQUEST_DECLINED` and `REQUEST_CANCELLED` (`MEMBERSHIP_NON_COUNTING_STATUSES`), archived contacts included.
+- **Over the limit:** `admin_config.membershipOverLimitMode`: `GRACE` (default) accepts up to `membershipGraceRequests` more (default 2); `BLOCK` refuses. A refusal is `MembershipLimitReachedException`, with `extensions.code = MEMBERSHIP_LIMIT_REACHED`.
+- **Enforcement:** only while the `membership-support` flag is on. The migration set every organisation to `FREE`, so it stays off until staff have reviewed tiers. Reading allowances isn't gated.
 
 ## Notes & audit trails
 
@@ -167,7 +206,7 @@ Security model: everything is `permitAll()` at the HTTP layer; authorization = p
 
 ### Public (unauthenticated) surface — keep this list in your head
 
-`createDeviceRequest` · `createReferringOrganisationContact` · `referringOrganisationsPublic` · `referringOrganisationContactsPublic` · `adminConfig` (query) · `buildInfo` · `post` (unless `secured`) · `POST /typeform/hook` (HMAC-gated) · `/actuator/health` (status only). Anything you add without `@PreAuthorize` joins this list silently — write a `PublicSurfaceAuthorizationTest` case for every new resolver (see **techaid-validation-and-qa**).
+`createDeviceRequest` · `submitEqualities` · `submitDeliveryBookingPublic` · `referringOrganisationsPublic` · `referringOrganisationContactsPublic` · `deliveryAvailabilityPublic` · `deliveryBookingEligibilityPublic` · `boroughAvailabilityPublic` · `featureFlagsPublic` · `adminConfig` (query) · `buildInfo` · `post` (published, non-secured only; #301) · `requestCount` (null when anonymous) · `taskAlerts` (empty list when anonymous) · `POST /typeform/hook` (HMAC-gated) · `/actuator/health` (status only). `createReferringOrganisationContact` is no longer on it (staff-only since #303). **The dated, authoritative list, with each item's risks, is the baseline in techaid-attack-surface-review: re-run its Pass 1 rather than trusting this line.** Anything you add without `@PreAuthorize` joins this list silently — write a `PublicSurfaceAuthorizationTest` case for every new resolver (see **techaid-validation-and-qa**).
 
 ## Email flows (`MailService.kt`, templates in `src/main/resources/templates/email/`)
 
@@ -175,8 +214,10 @@ Security model: everything is `permitAll()` at the HTTP layer; authorization = p
 |---|---|---|
 | Typeform completes intake (`acknowledgeSubmission`) | `device-request-acknowledged.html` | "Community TechAid: Device Request Acknowledged" |
 | 20-min sweeper declines (`notifyDeclinedRequest`) | `device-request-declined.html` | "Community TechAid: Device Request Declined" |
+| A delivery is booked on the public booking page (`submitDeliveryBookingPublic`, `DeliveryService`) | `delivery-confirmation.html`, with a calendar invite (`.ics`) attached | "Community TechAid: Your device delivery is booked — <day>" |
+| Weekly task-alerts digest (`TaskAlertDigestJob`, Thursdays 10:00 Europe/London; #334) | `task-alert-digest.html` | "TaDa weekly: …" |
 
-Both go **to the referring contact's email**, from `gmail.address` (default `communitytechaid@gmail.com`), **BCC `gmail.bcc-address`** (default `distributions@communitytechaid.org.uk`). Transport = Gmail API with OAuth refresh token (no SMTP). **Master switch `gmail.enabled` / `GMAIL_ENABLED` (default false)** — when off, senders return silently; send failures are logged, never thrown. `fragments.html` holds shared layout. There is no other outbound email in the codebase (verified: only `DeviceRequestService` calls `mailService`).
+The first two go **to the referring contact's email**; the delivery confirmation goes to **the email given on the booking**; all three are **BCC'd to `gmail.bcc-address`** (default `distributions@communitytechaid.org.uk`). The digest goes to `admin_config.taskAlertDigestRecipients` (no BCC), and only when `taskAlertDigestEnabled` is on (off by default); the UAT/test "send now" ignores that toggle. All are sent from `gmail.address` (default `communitytechaid@gmail.com`). Transport = Gmail API with OAuth refresh token (no SMTP). **Master switch `gmail.enabled` / `GMAIL_ENABLED` (default false)** — when off, senders return silently; send failures are logged, never thrown. `fragments.html` holds shared layout. There is no other outbound email in the codebase (verified 2026-12-10: only `DeviceRequestService`, `DeliveryService` and `TaskAlertDigestService` call `mailService`).
 
 ## GraphQL schema map (SDL file → resolver home)
 
@@ -196,6 +237,14 @@ Endpoint `/graphql` (GraphiQL not exposed). Custom scalars in `root.graphqls`: `
 | `adminConfig.graphqls` | `AdminConfigQueries/Mutations` |
 | `users.graphqls` | `UsersGraph.kt` (`UserQueries`, `UserMutations`, `RoleResolver`, `UserResolver` — Auth0 proxy; nested Role.permissions/users via `@SchemaMapping`) |
 | `blog.graphqls` | `BlogGraph.kt` |
+| `boroughAvailability.graphqls` | `BoroughAvailabilityQueries/Mutations` (`boroughAvailabilityPublic`, `boroughGroups`, `stockLevels`, `referrerLimitExceptions`, `saveBoroughAvailability`) |
+| `delivery.graphqls` | `DeliveryQueries/Mutations` — the public booking page (`deliveryAvailabilityPublic`, `deliveryBookingEligibilityPublic`, `submitDeliveryBookingPublic`) |
+| `deliveryAdmin.graphqls` | `DeliveryAdminQueries/Mutations` — delivery windows, blocked dates, day↔borough, config, admin bookings |
+| `equalities.graphqls` | `EqualitiesMutations` (`submitEqualities`) |
+| `featureFlags.graphqls` | `FeatureFlagQueries/Mutations` (`featureFlags`, `featureFlagsPublic`, `updateFeatureFlag`) |
+| `membership.graphqls` | `MembershipHintQueries` (`referringOrganisationMembershipHint`) + `MembershipResolvers` (`@SchemaMapping` on `ReferringOrganisation`) |
+| `settingChanges.graphqls` | `SettingChangeQueries` (`settingChanges`: admin-panel change history) |
+| `taskAlerts.graphqls` | `TaskAlertQueries/Mutations` (`taskAlerts`, `sendTaskAlertDigest`) |
 | `filters.graphqls` / `notes.graphqls` | shared inputs/types only |
 
 ## Minor models
@@ -204,12 +253,12 @@ Endpoint `/graphql` (GraphiQL not exposed). Custom scalars in `root.graphqls`: `
 
 ## Provenance and maintenance
 
-Authored 2026-07-03 against dev @ 76b092f by the outgoing maintainer; all enums, scopes, guards, formulas, and flows read directly from source. Re-verify volatile facts:
+Authored 2026-07-03 against dev @ 76b092f by the outgoing maintainer; all enums, scopes, guards, formulas, and flows read directly from source. Refreshed 2026-12-10 against `dev` (HEAD `698e505`): kit status guards, `createDeviceRequest` checks (per-borough-group cap, membership, device offer), membership, public surface, emails, schema map. Re-verify volatile facts:
 
 - Enums: `grep -n "enum class" src/main/kotlin/cta/app/*.kt` then read the bodies.
 - Scope table: `grep -rn "PreAuthorize" src/main/kotlin --include="*.kt"` — diff against the table above; any resolver WITHOUT a hit is public.
 - Public surface: run `PublicSurfaceAuthorizationTest` (`./gradlew test --tests '*PublicSurfaceAuthorizationTest'`).
-- Request limit: `grep -n "DEVICE_REQUEST_LIMIT" src/main/kotlin -r` (3 as of 2026-07-03).
+- Request limit: `grep -rn "DEFAULT_REQUEST_LIMIT" src/main/kotlin` (fallback 3; per-group limits are set on the admin screen).
 - Sweeper cadence: `grep -n "Scheduled" src/main/kotlin/cta/app/schedulingtasks/*.kt` (20 min as of 2026-07-03).
 - LenientString reach: `grep -n "LenientString" src/main/resources/graphql/*.graphqls` (kit inputs only as of 2026-07-03).
 - Email flows: `grep -rn "templateEngine.process\|sendMessage" src/main/kotlin --include="*.kt"`.

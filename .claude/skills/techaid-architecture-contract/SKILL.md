@@ -7,7 +7,7 @@ description: Load BEFORE designing any change to techaid-server — adding or mo
 
 This skill is the contract: the design decisions this codebase depends on, why they exist, the invariants every change must preserve, and the weak points that are known and accepted (do not "fix" them casually — several look like bugs but are deliberate or parked decisions).
 
-**The system in one paragraph:** `techaid-server` is a Kotlin 2.1 / Spring Boot 3.4 GraphQL API backing the Community TechAid dashboard. The charity receives donated devices ("kits") from donors and distributes them to clients via referring organisations that file device requests. The API serves BOTH a public surface (device-request intake, org typeahead, Typeform webhook) AND an Auth0-secured admin dashboard, from the same `/graphql` endpoint. It runs as a single small container on Azure Container Apps with scale-to-zero, against Azure PostgreSQL.
+**The system in one paragraph:** `techaid-server` is a Kotlin 2.5 / Spring Boot 4.2 GraphQL API backing the Community TechAid dashboard. The charity receives donated devices ("kits") from donors and distributes them to clients via referring organisations that file device requests. The API serves BOTH a public surface (device-request intake, org typeahead, Typeform webhook) AND an Auth0-secured admin dashboard, from the same `/graphql` endpoint. It runs as a single small container on Azure Container Apps with scale-to-zero, against Azure PostgreSQL.
 
 ## When NOT to use this skill
 
@@ -96,7 +96,7 @@ GraphQL resolvers do **not** need allow-list changes — they all ride on `/grap
 
 - **Schema:** SDL files in `src/main/resources/graphql/*.graphqls` (one per domain: kits, deviceRequests, donors, referringOrganisations, users, notes, audit trails…). Kotlin `@Controller` classes in `cta/app/graphql/{queries,mutations}` implement them with Spring for GraphQL annotations. Nested/computed fields use `@SchemaMapping`.
 - **`@QueryMapping` vs `@MutationMapping` matters:** the annotation must match where the SDL declares the field. A mutation implemented with `@QueryMapping` fails at runtime, not boot (this happened — the user-admin mutations were silent no-ops until rewired; see `techaid-failure-archaeology`).
-- **Schema inspection is DISABLED** (`spring.graphql.schema.inspection.enabled: false`, `application.yml:124`), because Spring's `SchemaMappingInspector` crashes on this codebase since the Kotlin 2.x upgrade (open TODO in `src/test/resources/application.yml`). **Consequence: SDL↔controller drift is NOT caught at boot.** The compensating controls are `SchemaAssemblyTest` plus per-feature wiring tests (`*WiringTest`) — which is why `techaid-validation-and-qa` requires a wiring test for every new resolver.
+- **Schema inspection is DISABLED** (`spring.graphql.schema.inspection.enabled: false`, `application.yml:180-188`, where a comment explains it), because Spring's `SchemaMappingInspector` crashes on this codebase since the Kotlin 2.x upgrade. Not to be confused with **introspection** (whether `/graphql` answers `__schema`/`__type`), which is also off for every profile since #199 except `application-local.yml`, pinned by `GraphQlIntrospectionDisabledTest`. **Consequence: SDL↔controller drift is NOT caught at boot.** The compensating controls are `SchemaAssemblyTest` plus per-feature wiring tests (`*WiringTest`) — which is why `techaid-validation-and-qa` requires a wiring test for every new resolver.
 - **Custom scalars** (`GraphQlConfig.kt`): `Instant` (ISO-8601), `BigDecimal`, `Long`, and `LenientString` — a String-like input scalar that also accepts numbers/booleans and stringifies them. It exists because spreadsheet bulk imports send numeric cells into String fields (e.g. numeric `lotId`); it is applied in the SDL only to numeric-prone kit input fields (`lotId`, `locationCode`, `serialNo` in `kits.graphqls`). **Invariant: never redefine a built-in scalar (String, Int…) — a schema-wide String override failed schema assembly and was reverted (PR #42→#43); the distinct-name scalar (#44) is the settled pattern.**
 - **Telemetry:** `GraphQlTelemetryInterceptor` (`cta/app/config/GraphQlTelemetryInterceptor.kt`) extracts the operation name per request, puts it in MDC, stashes it on the servlet request for the access log, and renames the OpenTelemetry span so App Insights shows `POST /graphql <operation>` instead of a generic entry. It also logs GraphQL errors. Wrapped in `runCatching` so telemetry failure can never 500 a request — keep that property.
 
@@ -162,13 +162,13 @@ Do not silently "fix" these; each is either accepted, parked with an owner decis
 | Weak point | Status | Detail |
 |------------|--------|--------|
 | Default-open security model itself | Accepted design | `permitAll()` + per-method gates means one forgotten annotation = anonymous access. Mitigations: `PublicSurfaceAuthorizationTest`, invariant #1, reviewer discipline. A deny-by-default redesign would be a major change needing a full dashboard/public-surface audit. |
-| Schema inspection disabled | Open TODO | `SchemaMappingInspector` crashes since Kotlin 2.x upgrade (`src/test/resources/application.yml` TODO). Drift risk is real; wiring tests compensate. Re-enabling = find and fix the offending mapping. |
+| Schema inspection disabled | Open TODO | `SchemaMappingInspector` crashes since Kotlin 2.x upgrade (explained in the comment at `application.yml:180-188`). Drift risk is real; wiring tests compensate. Re-enabling = find and fix the offending mapping. |
 | `enable_lazy_load_no_trans: true` | Parked tech debt (2026-07-02) | Hides N+1s; removal requires auditing every lazy access path. Don't extend reliance on it. |
-| `DEVICE_REQUEST_LIMIT` bypass via contact minting | Parked, accepted risk (2026-07-02) | The 3-open-requests cap is per referring-org contact; the public surface allows creating contacts, so a determined caller can mint a contact to reset the cap. Judged low-risk. |
-| `server.max-http-header-size: 50MB` (+ 50MB form post) | Rationale unverified | In `application.yml:48`. Presumably for large payloads/imports, but no in-repo justification found — treat as suspicious-but-deliberate; don't change without testing the bulk-import path. |
+| `DEVICE_REQUEST_LIMIT` bypass via contact minting | **Closed** (was parked, accepted risk 2026-07-02) | The 3-open-requests cap was per referring-org contact and the public surface allowed creating contacts, so a caller could mint a contact to reset it. Now `createReferringOrganisationContact` is staff-only (`app:admin` or `write:referees`, #348), and the cap is per borough group (`RefereeRequestLimitService`; `DEFAULT_REQUEST_LIMIT = 3` only where no group governs the request). |
+| `server.max-http-header-size: 50MB` (+ 50MB form post) | **Removed** (#400, 2026-12-02) | Was in `application.yml:48` with no in-repo justification. Dropped in the December public-surface hardening. What remains: `spring.servlet.multipart.max-file-size: 10MB` and `max-request-size: 50MB` (`application.yml:115-116`). |
 | Three Dockerfiles | Accepted | `Dockerfile` (prod/UAT, builds jar + App Insights agent), `Dockerfile.dev`, `Dockerfile.local`. Only `Dockerfile` is what CI ships. |
 | Dokku-era leftovers | Dead config, kept | Tracked: `manifests/` (plus some gitignored maintainer-local cutover scripts); `charts/` (Helm), `.sops.yaml` (AWS-KMS SOPS config) and `.lighthouse/` (Tekton CI) were deleted 2026-10-07 — AWS is no longer used. All predate the Azure Container Apps migration and are NOT live deployment config (`.github/workflows/` + `infra/apply-scale-rules.sh` are). `Procfile` and the Dokku deploy scripts (`scripts/deploy-api.sh`, `scripts/poll-deploy-api.sh`) were deleted 2026-11-10. Mention, don't delete, per CLAUDE.md surgical-changes rule. |
-| DGS codegen plugin declared but unconfigured | Vestigial (verified 2026-07-03, see techaid-build-and-env) | `build.gradle:31` applies `com.netflix.dgs.codegen` with no task configuration and no generated sources referenced; controllers are hand-written. Removal still needs its own PR + build check. |
+| DGS codegen plugin declared but unconfigured | **Removed** (#223, Spring Boot 4 upgrade, 2026-10-07) | Was applied in `build.gradle` with no task configuration and no generated sources referenced; controllers are hand-written. |
 | Scale config not in IaC | Accepted, documented | KEDA rules live only in Azure; `infra/apply-scale-rules.sh` is the source of truth to re-apply. |
 
 ---
@@ -176,6 +176,8 @@ Do not silently "fix" these; each is either accepted, parked with an owner decis
 ## Provenance and maintenance
 
 Authored 2026-07-03 against branch `dev` (HEAD `76b092f`). Historical claims (PR #42/#43/#44 scalar saga, PR #48 auth gaps, PR #49 baseline) come from this repo's git log — re-check with `git log --oneline --grep=<keyword>`.
+
+Refreshed 2026-12-10 against `dev` (HEAD `698e505`): versions, the request limit, introspection, and the removed DGS plugin and header-size setting.
 
 Re-verify volatile facts:
 
@@ -188,4 +190,5 @@ Re-verify volatile facts:
 - Scheduled task cron: `grep -rn "@Scheduled" src/main/kotlin/`
 - Scale windows: `sed -n '50,60p' infra/apply-scale-rules.sh` (and live: `az containerapp show -n api-production -g tada-2026 --query "properties.template.scale"`)
 - Envers strategy: `grep -n -A5 "envers" src/main/resources/application.yml`
-- Request limit: `grep -rn "DEVICE_REQUEST_LIMIT" src/main/kotlin/`
+- Request limit: `grep -rn "DEFAULT_REQUEST_LIMIT" src/main/kotlin/`
+- Versions: `grep -n "version '" build.gradle | head`

@@ -63,8 +63,10 @@ name. Each repo's `.claude/skills/README.md` has a "your situation → this skil
 6. Skim `techaid-debugging-playbook`, `dashboard-debugging-playbook` and `techaid-failure-archaeology` — battles already fought
 
 Look up the rest when you need them: `techaid-config-and-flags`, `techaid-database-operations`,
-`techaid-investigation-methodology`, `*-roadmap-and-frontier` (what to work on next) and
-`triage-issues`. The deploy, observability and prod-promotion skills are maintainer territory.
+`techaid-investigation-methodology`, `techaid-attack-surface-review` (before adding or changing
+anything an anonymous caller can reach), `*-roadmap-and-frontier` (what to work on next) and
+`triage-issues`. The deploy, observability, prod-promotion and release-notes skills are maintainer
+territory.
 
 ## 6. Prove both repos build
 
