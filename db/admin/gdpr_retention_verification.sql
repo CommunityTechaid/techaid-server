@@ -36,6 +36,9 @@
 --                                          measured from LAST ACTIVITY, not updated_at
 --   all four audit trails                  live row past threshold OR live row already wiped
 --                                          (donors_audit_trail since V26.12.16.1000; check 16)
+--   delivery_bookings personal data        52 weeks    first_name 'WIPED - GDPR', rest blank
+--                                          after delivery_date (created_at if null);
+--                                          not audited; since V26.12.16.1100 (check 17)
 --
 -- NOTE ON device_requests_notes: 52 weeks is CORRECT. The team's retention spreadsheet
 -- ("GDPR data removal review 26-08-11.xlsx", sheet "Requests", row 5) says 12 months. The
@@ -181,6 +184,17 @@ SELECT * FROM (
             AND (a.name IS DISTINCT FROM 'Donor - Erased due to GDPR policy'
                  OR a.email <> '' OR a.phone_number <> '' OR a.post_code <> '' OR a.referral <> ''))
 
+    -- V26.12.16.1100. Before it, nothing scrubbed delivery bookings at all. The clock is the
+    -- delivery date, not created_at or any updated_at (the table has none). 52 weeks is a policy
+    -- choice - if the function's interval changes, change this one with it.
+    UNION ALL SELECT 17, 'delivery_bookings past 52 weeks after delivery still holding personal data',
+        (SELECT count(*) FROM delivery_bookings b
+          WHERE COALESCE(b.delivery_date, b.created_at::date) <= CURRENT_DATE - INTERVAL '52 weeks'
+            AND (b.first_name IS DISTINCT FROM 'WIPED - GDPR'
+                 OR COALESCE(b.surname, '') <> '' OR COALESCE(b.email, '') <> ''
+                 OR COALESCE(b.phone, '') <> '' OR COALESCE(b.address, '') <> ''
+                 OR b.access_notes IS NOT NULL OR b.exception_reason IS NOT NULL))
+
     UNION ALL SELECT 15, 'SPECIAL CATEGORY: indicators left in device_requests_notes',
         (SELECT count(*) FROM device_requests_notes
           WHERE updated_at <= CURRENT_DATE - INTERVAL '52 weeks'
@@ -203,7 +217,10 @@ SELECT 'device_requests_notes with NULL updated_at', count(*)
   FROM device_requests_notes WHERE updated_at IS NULL
 UNION ALL
 SELECT 'referring_organisation_contacts with NULL updated_at', count(*)
-  FROM referring_organisation_contacts WHERE updated_at IS NULL;
+  FROM referring_organisation_contacts WHERE updated_at IS NULL
+UNION ALL
+SELECT 'delivery_bookings with NULL delivery_date AND NULL created_at', count(*)
+  FROM delivery_bookings WHERE delivery_date IS NULL AND created_at IS NULL;
 
 
 -- ---------------------------------------------------------------------------------------
