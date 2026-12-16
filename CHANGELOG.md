@@ -1,5 +1,21 @@
 # Changelog
 
+## [6.4.0](https://github.com/CommunityTechaid/techaid-server/compare/v6.3.0...v6.4.0) (2026-12-16)
+
+
+### Features
+
+* **audit:** donor audit history ([#266](https://github.com/CommunityTechaid/techaid-server/issues/266)) ([af22936](https://github.com/CommunityTechaid/techaid-server/commit/af229363b46ea928cfce537180ec98f16357e72a))
+* **audit:** referee and donor audit history ([#266](https://github.com/CommunityTechaid/techaid-server/issues/266)) ([1c02fdc](https://github.com/CommunityTechaid/techaid-server/commit/1c02fdcb546f3ba4e10b43173d44d9fa2ba8cf1f))
+* **audit:** referee audit history ([#266](https://github.com/CommunityTechaid/techaid-server/issues/266)) ([14c5f5b](https://github.com/CommunityTechaid/techaid-server/commit/14c5f5b0a4e3a120e30ccf8d8f698fad26f32a5d))
+
+
+### Bug Fixes
+
+* access log reports the real response size ([#430](https://github.com/CommunityTechaid/techaid-server/issues/430)) ([#431](https://github.com/CommunityTechaid/techaid-server/issues/431)) ([a11a0fe](https://github.com/CommunityTechaid/techaid-server/commit/a11a0fe4086a7054ef64ce807fa83a2c15a84735))
+* **deps:** embedded Tomcat 11.0.30 ([#436](https://github.com/CommunityTechaid/techaid-server/issues/436)) ([a33a645](https://github.com/CommunityTechaid/techaid-server/commit/a33a64599f7acbd31a8a8dd2fce7386e2091dca3))
+* **hooks:** package-age-guard ignores heredocs, quoted text and prose ([#437](https://github.com/CommunityTechaid/techaid-server/issues/437)) ([698e505](https://github.com/CommunityTechaid/techaid-server/commit/698e505c2b9f65ee06ed17449b6cbbde08345a41))
+
 ## [6.3.0](https://github.com/CommunityTechaid/techaid-server/compare/v6.2.1...v6.3.0) (2026-12-04)
 
 
