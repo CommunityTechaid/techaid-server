@@ -66,6 +66,10 @@ class GdprCleanupFunctionBodyTest {
         assertThat(body)
             .describedAs("referring_organisation_contacts_audit_trail must also fire on an already-erased live row (#129)")
             .contains("OR c.full_name = 'Contact - Erased due to GDPR policy'")
+
+        assertThat(body)
+            .describedAs("donors_audit_trail must also fire on an already-erased live donor (V26.12.16.1000)")
+            .contains("OR d.name = 'Donor - Erased due to GDPR policy'")
     }
 
     @Test
