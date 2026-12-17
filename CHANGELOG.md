@@ -1,5 +1,20 @@
 # Changelog
 
+## [6.5.0](https://github.com/CommunityTechaid/techaid-server/compare/v6.4.0...v6.5.0) (2026-12-17)
+
+
+### Features
+
+* **security:** optional check that requests arrived via the CDN edge ([#447](https://github.com/CommunityTechaid/techaid-server/issues/447)) ([6e616a0](https://github.com/CommunityTechaid/techaid-server/commit/6e616a014d753c4281bd8d9c8460b48649d81b3a))
+
+
+### Bug Fixes
+
+* **auth:** task-alert digest settings are readable by staff only ([#443](https://github.com/CommunityTechaid/techaid-server/issues/443)) ([8495afd](https://github.com/CommunityTechaid/techaid-server/commit/8495afd742fa83b424f25a34be87795d6124a9e8))
+* **gdpr:** donor audit-trail scrub also catches already-erased donors ([#441](https://github.com/CommunityTechaid/techaid-server/issues/441)) ([16ed9e6](https://github.com/CommunityTechaid/techaid-server/commit/16ed9e630e7e0d3638b04968a312106b3733c877))
+* **gdpr:** retention rule for delivery booking override notes ([#446](https://github.com/CommunityTechaid/techaid-server/issues/446)) ([006b006](https://github.com/CommunityTechaid/techaid-server/commit/006b006ba20a4bc5540e856568dd52142d71aebc))
+* **gdpr:** retention rule for delivery bookings ([#444](https://github.com/CommunityTechaid/techaid-server/issues/444)) ([d2753e5](https://github.com/CommunityTechaid/techaid-server/commit/d2753e57acbf3b919d5e6dce5094bdca93b24904))
+
 ## [6.4.0](https://github.com/CommunityTechaid/techaid-server/compare/v6.3.0...v6.4.0) (2026-12-16)
 
 
