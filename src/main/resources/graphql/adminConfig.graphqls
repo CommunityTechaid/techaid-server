@@ -12,9 +12,9 @@ type AdminConfig {
     membershipOverLimitMode: MembershipOverLimitMode
     "Requests accepted past the cap in GRACE mode. Readable anonymously."
     membershipGraceRequests: Int
-    "Whether the weekly task-alerts digest email is sent (Thursdays 10:00 UK time)"
+    "Whether the weekly task-alerts digest email is sent (Thursdays 10:00 UK time). Requires app:admin."
     taskAlertDigestEnabled: Boolean
-    "Comma-separated recipient addresses for the weekly digest; a Google group address is fine"
+    "Comma-separated recipient addresses for the weekly digest; a Google group address is fine. Requires app:admin."
     taskAlertDigestRecipients: String
 }
 
