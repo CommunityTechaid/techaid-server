@@ -379,6 +379,15 @@ after any restore:
 SELECT jobid, schedule, command, database, active FROM cron.job;
 ```
 
+**What `gdpr.performgdprcleanup()` covers** (the authoritative list, with thresholds and
+sentinels, is the header of `db/admin/gdpr_retention_verification.sql`; each check there is
+the inverse of one statement in the function): donors and their audit trail; device request
+`details`, `client_ref`, `collection_contact_name` and their audit trail; device request notes;
+referring contacts and their audit trail; notes of erased referring contacts (deleted); and,
+since V26.12.16.1100, the personal-data columns of `delivery_bookings` 52 weeks after the
+delivery date (check 17). The function is owned by `techaid_admin`, so each change to it ships
+as a self-gating migration plus a `db/admin/` script that the admin runs in UAT and production.
+
 ## Local development database
 
 From `docker-compose.yml` and `README.md`:

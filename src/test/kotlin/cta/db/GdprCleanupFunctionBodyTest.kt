@@ -120,4 +120,30 @@ class GdprCleanupFunctionBodyTest {
             .doesNotContain("referring_organisation_id")
             .doesNotContain("referring_contacts_to_archive")
     }
+
+    /**
+     * V26.12.16.1100: delivery bookings are scrubbed in place, keyed to the delivery date (the
+     * creation time when there is none), at 52 weeks. The row must never be deleted - the date,
+     * window and request id carry capacity and delivery history.
+     */
+    @Test
+    fun `delivery bookings are scrubbed in place by delivery date`() {
+        val body = functionBody()
+        val start = body.indexOf("UPDATE public.delivery_bookings")
+        assertThat(start)
+            .describedAs("gdpr.performgdprcleanup() must scrub delivery bookings (V26.12.16.1100)")
+            .isNotNegative()
+        val statement = body.substring(start, body.indexOf(';', start))
+
+        assertThat(statement).contains("COALESCE(b.delivery_date, b.created_at::date) <= (CURRENT_DATE - '52 weeks'::interval)")
+        assertThat(statement)
+            .describedAs("operational booking fields must not be overwritten")
+            .doesNotContain("delivery_date =")
+            .doesNotContain("window_id =")
+            .doesNotContain("cta_reference =")
+            .doesNotContain("admin_exception =")
+        assertThat(body.lowercase())
+            .describedAs("bookings are scrubbed, never deleted")
+            .doesNotContain("delete from public.delivery_bookings")
+    }
 }

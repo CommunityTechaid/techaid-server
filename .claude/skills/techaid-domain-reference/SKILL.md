@@ -172,6 +172,8 @@ All notes carry `content` (≤4096), timestamps, and `volunteer` (author's name-
 
 Envers history is exposed to the dashboard via `kitAudits` (`app:admin` or `admin:kits`, `KitAuditTrailQueries.kt`) and `deviceRequestAudits` (`app:admin` or `admin:organisations`, `DeviceRequestAuditTrailQueries.kt`). Each revision row includes the acting user from `custom_rev_info`.
 
+Delivery bookings (`DeliveryBooking`, `delivery_bookings`) are **not** Envers-audited. The client's personal data on a booking (`first_name`, `surname`, `email`, `phone`, `address`, `access_notes`) and the admin's `exception_reason` are overwritten by `gdpr.performgdprcleanup()` 52 weeks after `delivery_date` (V26.12.16.1100). The row is kept, so window capacity and delivery history survive. See **techaid-database-operations** → GDPR machinery.
+
 ## Auth0 permission scope inventory — THE "what scope do I need" table
 
 Security model: everything is `permitAll()` at the HTTP layer; authorization = per-method/class `@PreAuthorize`. **No annotation ⇒ anonymous.** (Why, and the incidents this caused → **techaid-architecture-contract** / **techaid-failure-archaeology**.)
