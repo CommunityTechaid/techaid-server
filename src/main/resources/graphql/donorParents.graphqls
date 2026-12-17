@@ -97,6 +97,25 @@ extend type Query {
     donorParentsConnection(page: PaginationInput, where: DonorParentWhereInput): DonorParentPage
     donorParents(where: DonorParentWhereInput!, orderBy: [KeyValuePair!]): [DonorParent!]!
     donorParent(where: DonorParentWhereInput!): DonorParent
+    "Audit history of one parent donor, oldest first. Needs app:admin or admin:donorParents (#266)"
+    donorParentAudits(where: Long!): [DonorParentRevision!]
+}
+
+"A parent donor as it stood at one audit revision. Flat: no donors or counts."
+type DonorParentSnapshot {
+    id: ID
+    name: String
+    address: String
+    website: String
+    type: DonorParentType
+    archived: Boolean
+}
+
+type DonorParentRevision {
+    entity: DonorParentSnapshot
+    revision: CustomRevisionInfo
+    "ADD, MOD or DEL"
+    type: String
 }
 
 extend type Mutation {

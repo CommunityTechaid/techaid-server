@@ -37,6 +37,8 @@ import java.time.temporal.ChronoUnit
  *   DELIVERY_BLOCKED_DATE key = ISO date (field reason; subject = row id, label = the date);
  *   DELIVERY_DAY_BOROUGH key = ISO day-of-week number (field boroughs, sorted and comma-joined; an
  *   unrestricted day has no entry, so restricting it is CREATED and clearing it DELETED).
+ * - STOCK_THRESHOLD (#71): key = DeviceType key, field minimum; setting a minimum is CREATED, changing it
+ *   UPDATED, clearing it DELETED (new value null).
  * - A created group records a CREATED row per group field and per device-type mode; a deleted group
  *   records the matching DELETED rows, with the name snapshotted as the subject label.
  */
@@ -172,6 +174,12 @@ class AdminSettingAuditService(
             }
             return result
         }
+
+        /** Minimums by [cta.app.DeviceType] key; a type with no minimum has no entry. */
+        fun stockThresholds(minimums: Map<String, Int>): Map<Ref, Value> =
+            minimums.entries.associate { (deviceType, minimum) ->
+                Ref(SettingType.STOCK_THRESHOLD, deviceType, "minimum") to Value(encode(minimum), subjectLabel = deviceType)
+            }
 
         private fun sortedDays(raw: String): String =
             raw

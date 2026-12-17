@@ -7,7 +7,7 @@ description: >-
   IndexMigrationTest failures, changing DDL_AUTO / ddl-auto, connecting to the Azure
   Postgres server (techaid-pg-svr) or the local docker-compose Postgres, pg_dump /
   pg_restore / backups / point-in-time restore, table ownership or permissions problems,
-  Envers audit (_audit_trail) tables, the GDPR pg_cron cleanup job, or restoring dummy
+  Envers audit (_audit_trail) tables, the GDPR retention cleanup, or restoring dummy
   data locally. Owns everything DDL/DML and Postgres-operational.
 ---
 
@@ -366,18 +366,33 @@ values ('MIGRATION', 'FEATURE_FLAG', 'my-flag', 'my-flag', 'enabled', 'UPDATED',
 `V22.20.13.1517__gdpr.sql` created a `gdpr` schema: retention views
 (e.g. `gdpr.donors_to_delete` — donors 12 months after their last kit donation,
 businesses/droppoints excluded), a `BEFORE DELETE` trigger archiving donor info, and
-FK `ON DELETE` rules so deletes cascade cleanly. The actual cleanup runs as a
-**pg_cron job** `gdpr-weekly-cleanup`, schedule `4 4 * * 6` (Saturdays 04:04 UTC),
-executing `SELECT gdpr.PerformGDPRCleanup()` in `techaid_prod` — scheduled from the
-`postgres` database via `cron.schedule_in_database(...)` (embedded from the
-maintainer's local, gitignored migration script; as of 2026-07-03).
-This job is **server-side state, invisible to the app and to pg_dump** — check it exists
-after any restore:
+FK `ON DELETE` rules so deletes cascade cleanly. The cleanup itself is
+`gdpr.performgdprcleanup()`, and since 2026-08-18 the **app** runs it:
+`schedulingtasks/GdprDonorCleanup.kt` (`@Scheduled(cron = "0 0 18 * * FRI", zone = "Europe/London")`,
+inside the KEDA business-hours window, plus a 7-day-overdue catch-up on `ApplicationReadyEvent`;
+`@Profile("!test")` is load-bearing). Each run logs `GDPR retention cleanup finished: …` and
+inserts a row into `gdpr_cleanup_runs`.
+
+The old **pg_cron job `gdpr-weekly-cleanup` was deleted** on 2026-08-18
+(`db/admin/2026-08-18__delete_pg_cron_gdpr_weekly_prod.sql`); `cron.job` is empty and must
+stay empty — do NOT re-create it after a restore. There is no fallback and no runtime off
+switch: stopping retention needs a deploy, and pinning a prod image built before 2026-08-18
+stops retention silently. After a restore, re-establish the `gdpr` schema objects (owned by
+`techaid_admin`) and their grants, then check retention is running:
 
 ```sql
--- as techaid_admin, database "postgres":
-SELECT jobid, schedule, command, database, active FROM cron.job;
+-- as the app role, on techaid_prod / techaid_uat; older than ~8 days = retention has stopped
+SELECT max(ran_at) FROM gdpr_cleanup_runs;
 ```
+
+**What `gdpr.performgdprcleanup()` covers** (the authoritative list, with thresholds and
+sentinels, is the header of `db/admin/gdpr_retention_verification.sql`; each check there is
+the inverse of one statement in the function): donors and their audit trail; device request
+`details`, `client_ref`, `collection_contact_name` and their audit trail; device request notes;
+referring contacts and their audit trail; notes of erased referring contacts (deleted); and,
+since V26.12.16.1100, the personal-data columns of `delivery_bookings` 52 weeks after the
+delivery date (check 17). The function is owned by `techaid_admin`, so each change to it ships
+as a self-gating migration plus a `db/admin/` script that the admin runs in UAT and production.
 
 ## Local development database
 
@@ -406,6 +421,6 @@ grep -n "zonky\|flyway" build.gradle                                 # flyway 10
 ls src/test/kotlin/cta/db/                                           # SchemaValidationTest, IndexMigrationTest still exist
 az postgres flexible-server show -g tada-2026 -n techaid-pg-svr --query "{ver:version,sku:sku.name,storage:storage.storageSizeGb,retention:backup.backupRetentionDays}"
 az postgres flexible-server firewall-rule list -g tada-2026 -n techaid-pg-svr -o table   # current public allow-list
-# GDPR pg_cron job still scheduled — live check, as techaid_admin on database "postgres":
-#   SELECT jobname, schedule, database FROM cron.job;
+grep -n "@Scheduled" src/main/kotlin/cta/app/schedulingtasks/GdprDonorCleanup.kt   # in-app GDPR schedule
+# GDPR retention still running — as the app role: SELECT max(ran_at) FROM gdpr_cleanup_runs;
 ```

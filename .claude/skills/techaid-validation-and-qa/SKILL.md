@@ -46,7 +46,7 @@ Every test file under `src/test/kotlin`, what it pins, and when you MUST extend 
 
 | Test | What it guards | Extend when… |
 |---|---|---|
-| `cta/app/graphql/mutations/PublicSurfaceAuthorizationTest` | **THE auth gate.** Pins which /graphql operations reject anonymous callers ("Access Denied", null data) and which scopes are admitted (`synchronizeCollectionDataForDeviceRequest` and `createReferringOrganisation` need `write:organisations`; `location` needs any authenticated user; `referringOrganisationsPublic` stays anonymous but only with the restricted name+archived filter). Incident: the 2026-07 P0 anonymous-access gaps (PR #48). | **Any resolver is added, or any `@PreAuthorize` is added/changed/removed.** No exceptions. |
+| `cta/app/graphql/mutations/PublicSurfaceAuthorizationTest` | **THE auth gate.** Pins which /graphql operations reject anonymous callers ("Access Denied", null data) and which scopes are admitted (`synchronizeCollectionDataForDeviceRequest` and `createReferringOrganisation` need `write:organisations`; `location` needs any authenticated user; `referringOrganisationsPublic` stays anonymous but only with the restricted name+archived filter; the retired `X-Auth-Admin-Secret` header grants nothing). Incident: the 2026-07 P0 anonymous-access gaps (PR #48). | **Any resolver is added, or any `@PreAuthorize` is added/changed/removed.** No exceptions. |
 | `cta/app/graphql/mutations/PublicMutationReturnShapeTest` | What an anonymous caller can read back through the RETURN TYPE of the public create mutations (`createDeviceRequest`; `createReferringOrganisationContact` is staff-only since #303 and pinned in PublicSurfaceAuthorizationTest): nested selections into other people's records must be a validation error, while the dashboard's own selections still work. Also pins the `ReferringOrganisationContact.notes` resolver gate. PublicSurfaceAuthorizationTest only checks top-level operations and cannot see this. | Any public mutation/query's return type changes, or a field is added to `DeviceRequestPublic` / `ReferringOrganisationContactPublic`. |
 | `cta/app/config/GraphQlQueryCostLimitTest` | Over-limit root-field, complexity and parser-token documents are refused before execution; the largest real dashboard documents still execute. | A limit changes, or the dashboard adds a notably larger query. |
 | `cta/app/graphql/queries/PublicOrderByAllowListTest` | Public `orderBy` accepts only keys the public type exposes, ASC/DESC only. | A public query gains `orderBy`, or a public type gains a sortable field. |
@@ -64,8 +64,6 @@ Every test file under `src/test/kotlin`, what it pins, and when you MUST extend 
 | `cta/app/graphql/queries/ReferringOrganisationContactNotesResolverWiringTest` | `ReferringOrganisationContact.notes` bridges its entity/GraphQL name mismatch with `@SchemaMapping` — same silent-null class as above. | Renaming entity collections vs GraphQL fields. |
 | `cta/app/graphql/mutations/DeviceRequestMutationsTest` | `UpdateDeviceRequestInput.apply()` is full-replace: explicit null **clears** `collectionDate` (operators couldn't remove bookings — techaid-dashboard #42). | Changing update-input semantics. |
 | `cta/app/services/DeviceRequestServiceTest` | `formatDeviceRequests` item rendering; `markRequestStepsCompleted` status+correlationId; decline scheduler declines only >20-min-stale requests and **saves only mutated rows** (audit-churn guard from PR #48). | Touching `DeviceRequestService`. |
-| `cta/auth/AuthServiceTest` | Admin-secret matching: grants full authorities on match; rejects wrong/different-length/blank tokens and a blank configured secret (constant-time compare fix, PR #48). | Touching `AuthService`. |
-| `cta/auth/TokenAuthenticationFilterTest` | Invalid admin header ⇒ 401 `INVALID_ADMIN_TOKEN`, chain halted; valid ⇒ authenticated + chain continues; absent ⇒ anonymous pass-through. | Touching `TokenAuthenticationFilter`. |
 | `cta/app/KitHashCodeTest` | `Kit.hashCode()` varies by id (equals is id-based) — guards the constant-13 hashCode that made `MutableSet<Kit>` lookups O(n) (PR #48). | Touching Kit equality/hashing. |
 | `cta/app/config/ActuatorHealthDetailsTest` | Anonymous `/actuator/health` returns overall status only, **no `components`** — details leak DB/infra state to unauthenticated probes (PR #48). | Touching actuator/health config. |
 | `cta/controllers/CustomErrorModelTest` | `CustomErrorModel.from()` maps standard error attributes and tolerates an absent `error` key (error page must not itself throw). | Touching error rendering. |
@@ -77,7 +75,7 @@ Every test file under `src/test/kotlin`, what it pins, and when you MUST extend 
 
 ```bash
 ./gradlew test                                          # full suite
-./gradlew test --tests "cta.auth.AuthServiceTest"       # one class
+./gradlew test --tests "cta.app.config.RequiredConfigurationCheckTest"   # one class
 ./gradlew ktlintCheck test                              # what CI actually gates on
 ```
 
@@ -92,7 +90,7 @@ Every test file under `src/test/kotlin`, what it pins, and when you MUST extend 
 
 Match the cheapest pattern that can fail for the right reason. Exemplars are the cleanest current instance of each; copy their shape.
 
-**A. Pure unit (no Spring, no DB) — milliseconds.** Exemplar: `cta/auth/AuthServiceTest` (uses `ReflectionTestUtils.setField` to inject `@Value` fields). For annotation/wiring pins, exemplar: `UserMutationsWiringTest` (pure reflection).
+**A. Pure unit (no Spring, no DB) — milliseconds.** Exemplar: `cta/app/config/RequiredConfigurationCheckTest` (constructs the class directly over a `MockEnvironment`). For annotation/wiring pins, exemplar: `UserMutationsWiringTest` (pure reflection).
 - [ ] No Spring annotations at all; construct the class directly, mock collaborators with Mockito.
 
 **B. Full-context GraphQL/MockMvc (Spring + embedded DB) — seconds.** Exemplar: `PublicSurfaceAuthorizationTest`.

@@ -5,7 +5,9 @@ import cta.app.BoroughGroupRepository
 import cta.app.DeviceType
 import cta.app.ReferrerLimitException
 import cta.app.ReferrerLimitExceptionRepository
+import cta.app.StockSnapshot
 import cta.app.services.BoroughAvailabilityRules
+import cta.app.services.StockAvailabilityService
 import org.springframework.graphql.data.method.annotation.QueryMapping
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.stereotype.Controller
@@ -15,6 +17,7 @@ class BoroughAvailabilityQueries(
     private val boroughGroups: BoroughGroupRepository,
     private val limitExceptions: ReferrerLimitExceptionRepository,
     private val rules: BoroughAvailabilityRules,
+    private val stock: StockAvailabilityService,
 ) {
     /**
      * No @PreAuthorize: the device request form is unauthenticated and needs this to filter its
@@ -36,15 +39,17 @@ class BoroughAvailabilityQueries(
         if (!rules.enabled()) {
             emptyList()
         } else {
+            // One snapshot for the whole read, so every borough sees the same stock.
+            val snapshot = stock.snapshot()
             boroughGroups
                 .findAll()
                 .flatMap { group ->
                     group.boroughs.map { borough ->
                         BoroughAvailabilityGql(
                             borough = borough,
-                            offered = group.offeredDeviceTypes(),
+                            offered = group.offeredDeviceTypes(snapshot),
                             maxPerReferee = group.maxPerReferee,
-                            unresolvedAuto = group.unresolvedAutoDeviceTypes(),
+                            unresolvedAuto = group.unresolvedAutoDeviceTypes(snapshot),
                         )
                     }
                 }.sortedBy { it.borough }
@@ -52,7 +57,21 @@ class BoroughAvailabilityQueries(
 
     @PreAuthorize("hasAnyAuthority('app:admin')")
     @QueryMapping
-    fun boroughGroups(): List<BoroughGroupGql> = boroughGroups.findAll().map { it.toGql() }
+    fun boroughGroups(): List<BoroughGroupGql> {
+        val snapshot = stock.snapshot()
+        return boroughGroups.findAll().map { it.toGql(snapshot) }
+    }
+
+    /** Admin, like boroughGroups. Not gated by the stock flag: staff see counts before enabling it. */
+    @PreAuthorize("hasAnyAuthority('app:admin')")
+    @QueryMapping
+    fun stockLevels(): StockLevelsGql =
+        stock.levels().let { levels ->
+            StockLevelsGql(
+                countedAt = levels.countedAt,
+                levels = levels.levels.map { StockLevelGql(it.deviceType, it.inStock, it.minimum, it.state) },
+            )
+        }
 
     @PreAuthorize("hasAnyAuthority('app:admin')")
     @QueryMapping
@@ -69,6 +88,20 @@ data class BoroughAvailabilityGql(
 data class DeviceAvailabilityGql(
     val deviceType: String,
     val mode: String,
+    /** This cell's resolved state (see [StockSnapshot]); ignores the global Application Configuration row. */
+    val offered: Boolean,
+)
+
+data class StockLevelGql(
+    val deviceType: String,
+    val inStock: Int,
+    val minimum: Int?,
+    val state: String,
+)
+
+data class StockLevelsGql(
+    val countedAt: String,
+    val levels: List<StockLevelGql>,
 )
 
 data class BoroughGroupGql(
@@ -89,7 +122,7 @@ data class ReferrerLimitExceptionGql(
     val maxPerReferee: Int,
 )
 
-fun BoroughGroup.toGql(): BoroughGroupGql =
+fun BoroughGroup.toGql(stock: StockSnapshot = StockSnapshot.OFF): BoroughGroupGql =
     BoroughGroupGql(
         id = id,
         name = name,
@@ -101,7 +134,13 @@ fun BoroughGroup.toGql(): BoroughGroupGql =
         availability =
             availability
                 .sortedBy { DeviceType.keys.indexOf(it.deviceType) }
-                .map { DeviceAvailabilityGql(deviceType = it.deviceType, mode = it.mode.name) },
+                .map {
+                    DeviceAvailabilityGql(
+                        deviceType = it.deviceType,
+                        mode = it.mode.name,
+                        offered = stock.offered(it.mode, it.deviceType),
+                    )
+                },
         updatedAt = updatedAt.toString(),
     )
 

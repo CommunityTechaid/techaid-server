@@ -101,6 +101,23 @@ class PublicSurfaceAuthorizationTest {
     }
 
     @Test
+    fun `the retired X-Auth-Admin-Secret header grants nothing`() {
+        // The shared-secret superuser route was removed once the permission split (#348) reached
+        // production; it had no caller. "password" is the value the test profile used to configure
+        // for it, so this request would have been a full superuser before the removal. Now the
+        // header is ignored and the call is anonymous.
+        mockMvc
+            .perform(
+                post("/graphql")
+                    .header("X-Auth-Admin-Secret", "password")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""{"query":"$syncMutation"}"""),
+            ).andExpect(status().isOk)
+            .andExpect(jsonPath("$.errors[0].message").value("Access Denied"))
+            .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.nullValue()))
+    }
+
+    @Test
     fun `createReferringOrganisation rejects anonymous callers`() {
         anonymousGraphQl(createOrgMutation)
             .andExpect(status().isOk)
@@ -333,8 +350,7 @@ class PublicSurfaceAuthorizationTest {
             .andExpect(jsonPath("$.errors[0].message").value("Access Denied"))
     }
 
-    // Organisation audit history (#266): the admin permission is checked on the server, unlike
-    // kitAudits / deviceRequestAudits where only the dashboard hides the tab.
+    // Audit history is admin-only on the server, matching the dashboard tabs.
     private val organisationAudits = """query { referringOrganisationAudits(where: 999999) { type } }"""
 
     @Test
@@ -356,6 +372,44 @@ class PublicSurfaceAuthorizationTest {
                 .andExpect(status().isOk)
                 .andExpect(jsonPath("$.errors").doesNotExist())
                 .andExpect(jsonPath("$.data.referringOrganisationAudits").isArray)
+        }
+    }
+
+    private val kitAudits = "query { kitAudits(where: 999999) { type } }"
+    private val requestAudits = "query { deviceRequestAudits(where: 999999) { type } }"
+
+    @Test
+    fun `kitAudits and deviceRequestAudits reject anonymous callers and plain read or write scopes`() {
+        listOf(kitAudits, requestAudits).forEach {
+            anonymousGraphQl(it)
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.errors[0].message").value("Access Denied"))
+        }
+        listOf("read:kits", "write:kits", "read:requests", "admin:organisations", "admin:donors").forEach { authority ->
+            authorizedGraphQl(kitAudits, authority)
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.errors[0].message").value("Access Denied"))
+        }
+        listOf("read:requests", "write:requests", "read:organisations", "admin:kits", "admin:referees").forEach { authority ->
+            authorizedGraphQl(requestAudits, authority)
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.errors[0].message").value("Access Denied"))
+        }
+    }
+
+    @Test
+    fun `kitAudits admits app admin and admin kits, deviceRequestAudits admits app admin and admin organisations`() {
+        listOf("app:admin", "admin:kits").forEach { authority ->
+            authorizedGraphQl(kitAudits, authority)
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.errors").doesNotExist())
+                .andExpect(jsonPath("$.data.kitAudits").isArray)
+        }
+        listOf("app:admin", "admin:organisations").forEach { authority ->
+            authorizedGraphQl(requestAudits, authority)
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.errors").doesNotExist())
+                .andExpect(jsonPath("$.data.deviceRequestAudits").isArray)
         }
     }
 

@@ -15,13 +15,13 @@ import org.springframework.stereotype.Controller
 import org.springframework.transaction.annotation.Transactional
 
 @Controller
-@PreAuthorize("hasAnyAuthority('app:admin', 'read:requests')")
 class DeviceRequestAuditTrailQueries(
     @PersistenceContext
     private val em: EntityManager,
 ) {
     // This annotation is added so that the entity manager can be obtained.
     // Entity Manager might close otherwise
+    @PreAuthorize("hasAnyAuthority('app:admin', 'admin:organisations')")
     @Transactional
     @QueryMapping
     fun deviceRequestAudits(

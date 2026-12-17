@@ -5,7 +5,6 @@ import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import mu.KotlinLogging
 import net.logstash.logback.marker.Markers
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.web.servlet.FilterRegistrationBean
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -23,10 +22,8 @@ class RequestFilterConfig {
     }
 
     @Bean
-    fun unknownPathFilterRegistration(
-        @Value("\${auth.form-login-enabled:false}") formLoginEnabled: Boolean,
-    ): FilterRegistrationBean<UnknownPathFilter> {
-        val registration = FilterRegistrationBean(UnknownPathFilter(formLoginEnabled))
+    fun unknownPathFilterRegistration(): FilterRegistrationBean<UnknownPathFilter> {
+        val registration = FilterRegistrationBean(UnknownPathFilter())
         registration.order = Int.MIN_VALUE + 1
         return registration
     }
@@ -45,6 +42,8 @@ class AccessLoggingFilter : OncePerRequestFilter() {
         try {
             filterChain.doFilter(request, wrappedResponse)
         } finally {
+            // Read the size first: copyBodyToResponse() empties the cache, after which it is 0.
+            val responseContentLength = wrappedResponse.contentSize
             wrappedResponse.copyBodyToResponse()
             val durationMs = System.currentTimeMillis() - startMs
             val queryString = request.queryString
@@ -61,7 +60,7 @@ class AccessLoggingFilter : OncePerRequestFilter() {
                     "full_path" to fullPath,
                     "status" to wrappedResponse.status,
                     "request_content_length" to request.contentLengthLong,
-                    "response_content_length" to wrappedResponse.contentSize,
+                    "response_content_length" to responseContentLength,
                     "duration_ms" to durationMs,
                     "remote_ip" to remoteIp,
                     "user_agent" to (request.getHeader("User-Agent") ?: ""),
@@ -82,16 +81,12 @@ class AccessLoggingFilter : OncePerRequestFilter() {
     }
 }
 
-class UnknownPathFilter(
-    formLoginEnabled: Boolean,
-) : OncePerRequestFilter() {
-    // /login is only a real path while the form-login fallback is on (SecurityConfig.filterChain).
+class UnknownPathFilter : OncePerRequestFilter() {
     private val allowedPrefixes =
-        listOfNotNull(
+        listOf(
             "/",
             "/graphql",
             "/actuator",
-            "/login".takeIf { formLoginEnabled },
             "/error",
             "/typeform/hook",
         )

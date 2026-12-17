@@ -48,7 +48,7 @@ grep -n -A 10 "allowedPrefixes" src/main/kotlin/cta/app/config/RequestFilterConf
 `UnknownPathFilter` runs at order `Int.MIN_VALUE + 1` — ahead of Spring Security and MVC — and returns 404 for any path not on its allow-list. As of 2026-07-03 the list is exactly:
 
 ```
-"/", "/graphql", "/actuator", "/login", "/error", "/typeform/hook"
+"/", "/graphql", "/actuator", "/error", "/typeform/hook"
 ```
 
 A path passes only if it equals an entry or starts with `entry + "/"`. Anything else never reaches a controller.

@@ -1,7 +1,5 @@
 package cta.app.config
 
-import cta.auth.AuthService
-import cta.auth.TokenAuthenticationFilter
 import mu.KotlinLogging
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
@@ -25,18 +23,13 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter
 import org.springframework.security.web.SecurityFilterChain
-import org.springframework.security.web.authentication.www.BasicAuthenticationFilter
-import tools.jackson.databind.ObjectMapper
 
 private val logger = KotlinLogging.logger {}
 
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity(securedEnabled = true)
-class SecurityConfig(
-    private val authService: AuthService,
-    private val objectMapper: ObjectMapper,
-) {
+class SecurityConfig {
     @Value("\${auth0.audience}")
     private var audience: String = ""
 
@@ -49,9 +42,6 @@ class SecurityConfig(
     @Value("\${auth.dev-tech-wildcard:false}")
     private var devTechWildcard: Boolean = false
 
-    @Value("\${auth.form-login-enabled:false}")
-    private var formLoginEnabled: Boolean = false
-
     @Bean
     @Lazy
     fun jwtDecoder(): JwtDecoder {
@@ -61,11 +51,17 @@ class SecurityConfig(
     }
 
     /**
-     * The admin secret is accepted in the `X-Auth-Admin-Secret` header only.
+     * Callers authenticate with Auth0 bearer tokens, and only with those.
      *
-     * There used to be a second route: `SecretAuthenticationFilter` read the same secret from an
+     * There used to be a shared admin secret as well, accepted by `TokenAuthenticationFilter` in
+     * the `X-Auth-Admin-Secret` header and granting a synthetic superuser with every authority.
+     * It was removed once the permission split (#348) was in production: telemetry showed no
+     * caller, and production's value had already been rotated to one nobody held. The header is
+     * now ignored like any other unknown header. See PublicSurfaceAuthorizationTest.
+     *
+     * Before that the same secret had a second route: `SecretAuthenticationFilter` read it from an
      * `x-admin-token` REQUEST PARAMETER on `POST /login` and minted a session carrying the full
-     * set of admin authorities. It is gone, because `AccessLoggingFilter` logs the whole query
+     * set of admin authorities. It went first, because `AccessLoggingFilter` logs the whole query
      * string at DEBUG and production runs `cta: DEBUG` - so authenticating that way wrote the
      * admin secret in clear into container logs that are retained for 90 days. Two entry points
      * to the same static secret, one of which self-leaks, is not a trade worth keeping.
@@ -74,29 +70,19 @@ class SecurityConfig(
      * existed only to feed that filter. Leaving the bean behind is a trap: with no provider left
      * to terminate it, `AuthenticationConfiguration.getAuthenticationManager()` resolves back to
      * the bean it is defining, and any `POST /login` dies with a StackOverflowError. Nothing else
-     * in the app injects an `AuthenticationManager`; `formLogin` is left with Spring's default.
+     * in the app injects an `AuthenticationManager`.
      *
-     * `formLogin` itself is now off unless `auth.form-login-enabled` (`AUTH_FORM_LOGIN_ENABLED`)
-     * is true. Nothing called it, its GET page had no template, and it was the only way to mint a
-     * session on an API whose callers all send bearer tokens. CSRF stays disabled either way: the
-     * dashboard's GraphQL POSTs carry no CSRF token, and with no session login there is no ambient
-     * credential for a forged request to ride on. See FormLoginToggleTest.
+     * There is no `formLogin` either: it was switched off (#386) and then removed (#387). Nothing
+     * called it, its GET page had no template, and it was the only way to mint a session on an
+     * API whose callers all send bearer tokens. CSRF stays disabled: the dashboard's GraphQL POSTs
+     * carry no CSRF token, and with no session login there is no ambient credential for a forged
+     * request to ride on. See FormLoginToggleTest.
      */
     @Bean
     public fun filterChain(http: HttpSecurity): SecurityFilterChain {
         http.csrf { it.disable() }
-        http.addFilterBefore(TokenAuthenticationFilter(authService, objectMapper), BasicAuthenticationFilter::class.java)
         http.oauth2ResourceServer { it.jwt { jwt -> jwt.jwtAuthenticationConverter(Auth0TokenConverter(devTechWildcard)) } }
         http.authorizeHttpRequests { it.anyRequest().permitAll() }
-        if (formLoginEnabled) {
-            logger.warn { "Form login on /login is ON (AUTH_FORM_LOGIN_ENABLED=true)" }
-            http.formLogin { form ->
-                form
-                    .loginPage("/login")
-                    .defaultSuccessUrl("/login", true)
-                    .failureUrl("/login?error")
-            }
-        }
         return http.build()
     }
 }
@@ -234,6 +220,10 @@ object DevTechWildcard {
             "delete:referees",
             "delete:organisations",
             "admin:organisations",
+            "admin:donorParents",
+            "admin:referees",
+            "admin:donors",
+            "admin:kits",
         )
 
     /** Deliberately excluded from [AUTHORITIES]: they reach the shared Auth0 tenant. */

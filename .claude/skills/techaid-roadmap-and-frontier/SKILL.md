@@ -260,9 +260,9 @@ analysis (re-validated against current source):
   `createDeviceRequest`, `createReferringOrganisationContact`, the
   `*Public` picker queries, `adminConfig`, `buildInfo`). Per-operation auth
   happens inside resolvers and must keep working for anonymous callers.
-- The auth filters are pass-through when their header is absent
-  (`TokenAuthenticationFilter` for `X-Auth-Admin-Secret`, Spring's bearer
-  filter for JWT), so anonymous requests legitimately reach resolvers.
+- The auth filter is pass-through when its header is absent (Spring's
+  bearer filter for JWT; the `X-Auth-Admin-Secret` filter was removed
+  2026-12), so anonymous requests legitimately reach resolvers.
 - The change is: allow-list `/graphql`, `/typeform/hook` (HMAC-checked),
   `/login`, `/error`, `/auth/user`, `/actuator/health`, `/actuator/info`,
   and static assets; then `anyRequest().authenticated()`.

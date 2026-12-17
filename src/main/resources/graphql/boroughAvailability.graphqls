@@ -20,9 +20,11 @@ type BoroughAvailability {
     """
     maxPerReferee: Int!
     """
-    Device types set to AUTO, which currently resolve to closed because nothing computes the
-    stock signal AUTO needs. Surfaced so an admin can see that a mode they selected is inert
-    rather than wondering why an 'open' borough offers nothing.
+    Device types set to AUTO that cannot resolve: the stock-based-availability flag is off, or the
+    type has no minimum in stock_thresholds. They are closed (and absent from `offered`). With the
+    flag on, an AUTO type that has a minimum is resolved against stock and is NOT listed here,
+    whether it is currently open or closed. Surfaced so an admin can see that a mode they selected
+    is inert rather than wondering why an 'open' borough offers nothing.
     """
     unresolvedAuto: [String!]!
 }
@@ -44,8 +46,37 @@ type BoroughGroup {
 type DeviceAvailability {
     "A device type key: phones, tablets, laptops, allInOnes, desktops, commsDevices, broadbandHubs, other."
     deviceType: String!
-    "ON, OFF or AUTO. AUTO is stored but not implemented - it resolves to closed."
+    "ON, OFF or AUTO. AUTO is offered while stock of this device type meets its minimum (flag stock-based-availability); with the flag off, or no minimum, it is closed."
     mode: String!
+    """
+    This cell's resolved state, ignoring the global (Application Configuration) row: ON is true, OFF
+    is false, AUTO is true only when the stock flag is on, the type has a minimum and
+    inStock >= minimum. The same resolution boroughAvailabilityPublic and createDeviceRequest use.
+    """
+    offered: Boolean!
+}
+
+"Current stock of one device type and its threshold (admin)."
+type StockLevel {
+    "DeviceType key, e.g. \"phones\"."
+    deviceType: String!
+    "Devices counted as stock right now (see the stock definition)."
+    inStock: Int!
+    "Minimum needed for AUTO to offer this type. Null = no minimum set (AUTO stays closed)."
+    minimum: Int
+    "OPEN (minimum set and inStock >= minimum), CLOSED (minimum set, inStock < minimum) or NO_MINIMUM."
+    state: String!
+}
+
+"""
+Stock of every device type, counted across all boroughs: devices at "Assessment check completed" or
+"Quality check completed" that are not archived and not assigned to a device request.
+"""
+type StockLevels {
+    "ISO-8601 instant the counts were taken."
+    countedAt: String!
+    "One row per DeviceType key, in DeviceType declaration order."
+    levels: [StockLevel!]!
 }
 
 "An organisation-specific override of a group's maxPerReferee. Exceptions only."
@@ -60,6 +91,12 @@ type ReferrerLimitException {
 input DeviceAvailabilityInput {
     deviceType: String!
     mode: String!
+}
+
+input StockThresholdInput {
+    deviceType: String!
+    "Null clears the minimum. Must be >= 0 when given."
+    minimum: Int
 }
 
 input BoroughGroupInput {
@@ -89,6 +126,12 @@ deleted, as are exceptions absent from `exceptions`.
 input SaveBoroughAvailabilityInput {
     groups: [BoroughGroupInput!]!
     exceptions: [ReferrerLimitExceptionInput!]!
+    """
+    Stock minimums for AUTO availability. Omit (null) to leave them unchanged. When given it is the
+    complete intended set: listed types are upserted (a null minimum clears), unlisted types have
+    their minimum cleared. Not gated by the stock flag.
+    """
+    stockThresholds: [StockThresholdInput!]
 }
 
 extend type Query {
@@ -104,6 +147,8 @@ extend type Query {
     boroughAvailabilityPublic: [BoroughAvailability!]!
     "All borough groups with their raw modes (admin)."
     boroughGroups: [BoroughGroup!]!
+    "Current stock and minimums per device type (admin). Not gated by the stock flag."
+    stockLevels: StockLevels!
     "Per-organisation limit overrides (admin)."
     referrerLimitExceptions: [ReferrerLimitException!]!
 }

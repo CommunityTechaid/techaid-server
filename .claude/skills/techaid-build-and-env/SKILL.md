@@ -82,7 +82,7 @@ Two supported ways. Both need a `.env`-style secret set — see `techaid-config-
 ### 4a. docker-compose (the README-documented way)
 
 ```bash
-cp .env.sample .env      # then set AUTH_ADMIN_SECRET (required; compose refuses to start without it)
+cp .env.sample .env
 docker compose up -d --build
 docker exec -it techaid-server-web-1 bash
 ./gradlew bootRun -PskipDownload=true    # inside the container
@@ -106,11 +106,11 @@ Seed data: the `local` profile loads synthetic records from `src/main/resources/
 
 Requires a reachable Postgres. Defaults in `application.yml` point at `jdbc:postgresql://localhost:5432/techaid_api` (note: port 5432 — if you use the compose Postgres from the host, override to 5423).
 
-Minimum env (most properties default to empty and degrade gracefully, but these two have **no default** and abort startup if unset):
+Minimum env (most properties default to empty and degrade gracefully, but these two have **no usable default** and abort startup if unset or blank):
 
 ```bash
 export TOKEN_ATTRIBUTE=https://communitytechaid.org.uk
-export AUTH_ADMIN_SECRET=<any-local-secret>
+export AUTH0_ALLOWED_CLIENTS=ANqygfpxC0j2pEmErFb5rWOIUnfnkk5O   # the Dev & UAT dashboard app, as in .env.sample
 export SPRING_PROFILES_ACTIVE=local
 export JWT_ISSUER=https://techaid-auth.eu.auth0.com/   # needed for real logins; tests stub it
 ./gradlew bootRun

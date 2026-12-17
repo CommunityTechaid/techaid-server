@@ -82,7 +82,7 @@ class KitAuditDonorRelationTest {
         }
 
     @Test
-    @WithMockUser(authorities = ["read:kits"])
+    @WithMockUser(authorities = ["admin:kits"])
     fun `each revision reports the donor assigned at that revision, because the foreign key is audited`() {
         val first = donor("Donor One")
         val second = donor("Donor Two")
@@ -101,7 +101,7 @@ class KitAuditDonorRelationTest {
     }
 
     @Test
-    @WithMockUser(authorities = ["read:kits"])
+    @WithMockUser(authorities = ["admin:kits"])
     fun `a renamed donor is shown with its present-day name on every historic revision`() {
         val original = donor("Before Rename")
         val kit = kits.save(Kit(model = "Renamed donor", age = 1, donor = original))

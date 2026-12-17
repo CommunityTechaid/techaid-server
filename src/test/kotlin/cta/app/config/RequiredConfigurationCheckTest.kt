@@ -28,7 +28,6 @@ class RequiredConfigurationCheckTest {
     private val complete =
         arrayOf(
             "auth0.token-attribute" to "https://communitytechaid.org.uk",
-            "auth.admin-secret" to "a-secret",
             "auth0.allowed-clients" to "a-client",
         )
 
@@ -81,24 +80,22 @@ class RequiredConfigurationCheckTest {
     @Test
     fun `a missing property is named, along with the variable that supplies it`() {
         assertThatIllegalStateException()
-            .isThrownBy { check("auth0.token-attribute" to "https://communitytechaid.org.uk").afterPropertiesSet() }
-            .withMessageContaining("auth.admin-secret")
-            .withMessageContaining("AUTH_ADMIN_SECRET")
-            .withMessageContaining("fail open")
+            .isThrownBy { check("auth0.allowed-clients" to "a-client").afterPropertiesSet() }
+            .withMessageContaining("auth0.token-attribute")
+            .withMessageContaining("TOKEN_ATTRIBUTE")
     }
 
     @Test
     fun `a blank value counts as missing`() {
-        // A secretRef that resolves to an empty string is the realistic deployed failure, not an
-        // unset key: the platform supplies the variable, the secret behind it is what went wrong.
+        // A variable that is set but empty is the realistic deployed failure, not an unset key:
+        // the platform supplies the variable, the value behind it is what went wrong.
         assertThatIllegalStateException()
             .isThrownBy {
                 check(
-                    "auth0.token-attribute" to "https://communitytechaid.org.uk",
-                    "auth.admin-secret" to "   ",
+                    "auth0.token-attribute" to "   ",
                     "auth0.allowed-clients" to "a-client",
                 ).afterPropertiesSet()
-            }.withMessageContaining("auth.admin-secret")
+            }.withMessageContaining("auth0.token-attribute")
     }
 
     @Test
@@ -106,7 +103,7 @@ class RequiredConfigurationCheckTest {
         assertThatIllegalStateException()
             .isThrownBy { check().afterPropertiesSet() }
             .withMessageContaining("auth0.token-attribute")
-            .withMessageContaining("auth.admin-secret")
+            .withMessageContaining("auth0.allowed-clients")
     }
 
     @Test
@@ -118,7 +115,6 @@ class RequiredConfigurationCheckTest {
         assertThatCode {
             check(
                 "auth0.token-attribute" to "https://test.example.com",
-                "auth.admin-secret" to "password",
                 "auth0.allowed-clients" to "test-dashboard-client",
             ).afterPropertiesSet()
         }.doesNotThrowAnyException()
@@ -126,6 +122,19 @@ class RequiredConfigurationCheckTest {
         assertThat(RequiredConfigurationCheck.REQUIRED.keys)
             .`as`("keys must be Spring property names")
             .allMatch { it.contains(".") && it == it.lowercase() }
+    }
+
+    @Test
+    fun `AUTH_ADMIN_SECRET is no longer required`() {
+        // The header route it fed was removed. The container apps may still carry the variable
+        // until it is deleted from Azure; startup must not depend on it either way.
+        assertThat(RequiredConfigurationCheck.REQUIRED.values).doesNotContain("AUTH_ADMIN_SECRET")
+        assertThatCode {
+            check(
+                "auth0.token-attribute" to "https://communitytechaid.org.uk",
+                "auth0.allowed-clients" to "a-client",
+            ).afterPropertiesSet()
+        }.doesNotThrowAnyException()
     }
 
     @Test
