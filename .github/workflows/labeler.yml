@@ -1,9 +1,10 @@
 name: Label pull requests
 
-# pull_request_target so the label can be written on PRs from forks too. Safe here because the
-# labeler only reads the list of changed files; it never checks out or runs the PR's code.
+# pull_request, not pull_request_target: GitHub blocks pull_request_target on public repos by
+# default (every run failed at startup from 2026-12-03). PRs from branches in this repo still get
+# labelled; PRs from forks get a read-only token and go unlabelled, which is acceptable here.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 jobs:
