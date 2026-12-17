@@ -107,9 +107,9 @@ class GdprDeliveryBookingRetentionTest {
         val recorded = lastRecordedBookingCount()
         assertThat(recorded).`as`("the run must report the bookings it scrubbed").isGreaterThanOrEqualTo(1)
         assertThat(summary)
-            .`as`("the count is appended at the END of the summary so log parsers keyed on the prefix still match")
+            .`as`("the count is appended after the existing counts so log parsers keyed on the prefix still match")
             .startsWith("GDPR Cleanup: Archived ")
-            .endsWith(", $recorded delivery bookings")
+            .contains(", $recorded delivery bookings")
     }
 
     @Test
@@ -156,6 +156,6 @@ class GdprDeliveryBookingRetentionTest {
         assertThat(lastRecordedBookingCount())
             .`as`("already-scrubbed bookings must not be re-counted")
             .isZero()
-        assertThat(second).endsWith(", 0 delivery bookings")
+        assertThat(second).contains(", 0 delivery bookings")
     }
 }

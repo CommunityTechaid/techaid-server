@@ -39,6 +39,9 @@
 --   delivery_bookings personal data        52 weeks    first_name 'WIPED - GDPR', rest blank
 --                                          after delivery_date (created_at if null);
 --                                          not audited; since V26.12.16.1100 (check 17)
+--   delivery_booking_overrides.note        52 weeks    set NULL; after created_at (NULL created_at
+--                                          counts as past); not audited; since V26.12.17.1100
+--                                          (check 18)
 --
 -- NOTE ON device_requests_notes: 52 weeks is CORRECT. The team's retention spreadsheet
 -- ("GDPR data removal review 26-08-11.xlsx", sheet "Requests", row 5) says 12 months. The
@@ -194,6 +197,15 @@ SELECT * FROM (
                  OR COALESCE(b.surname, '') <> '' OR COALESCE(b.email, '') <> ''
                  OR COALESCE(b.phone, '') <> '' OR COALESCE(b.address, '') <> ''
                  OR b.access_notes IS NOT NULL OR b.exception_reason IS NOT NULL))
+
+    -- V26.12.17.1100. Before it, nothing scrubbed the free-text note on delivery booking
+    -- overrides. The clock is created_at; a NULL created_at counts as past retention (the age
+    -- cannot be shown). 52 weeks is a policy choice - if the function's interval changes, change
+    -- this one with it.
+    UNION ALL SELECT 18, 'delivery_booking_overrides notes past 52 weeks (or undated) still set',
+        (SELECT count(*) FROM delivery_booking_overrides o
+          WHERE o.note IS NOT NULL
+            AND (o.created_at IS NULL OR o.created_at <= CURRENT_DATE - INTERVAL '52 weeks'))
 
     UNION ALL SELECT 15, 'SPECIAL CATEGORY: indicators left in device_requests_notes',
         (SELECT count(*) FROM device_requests_notes
