@@ -56,6 +56,16 @@ class RequiredConfigurationCheck(
         }
 
         checkDevTechWildcard()
+        checkOriginAuth()
+    }
+
+    /** An unknown mode, or `enforce` with no secret to compare against, must not start (it would lock everyone out). */
+    private fun checkOriginAuth() {
+        val mode = OriginAuthMode.parse(environment.getProperty("cta.origin-auth.mode"))
+        if (mode != OriginAuthMode.ENFORCE) return
+        check(OriginAuthFilter.parseSecrets(environment.getProperty("cta.origin-auth.secrets")).isNotEmpty()) {
+            "ORIGIN_AUTH_MODE is enforce but ORIGIN_AUTH_SECRETS is empty. Set at least one secret, or use log/off."
+        }
     }
 
     /**

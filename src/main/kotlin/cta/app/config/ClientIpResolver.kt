@@ -1,6 +1,7 @@
 package cta.app.config
 
 import com.google.common.net.InetAddresses
+import jakarta.servlet.http.HttpServletRequest
 import org.springframework.security.web.util.matcher.IpAddressMatcher
 import org.springframework.stereotype.Component
 import org.springframework.web.context.request.RequestContextHolder
@@ -31,7 +32,11 @@ class ClientIpResolver {
         val attributes =
             RequestContextHolder.getRequestAttributes() as? ServletRequestAttributes
                 ?: return "unknown"
-        val request = attributes.request
+        return resolve(attributes.request)
+    }
+
+    /** For callers that run before the request is bound to [RequestContextHolder] (servlet filters). */
+    fun resolve(request: HttpServletRequest): String {
         val peer = request.remoteAddr ?: return "unknown"
         val cfConnectingIp = request.getHeader("CF-Connecting-IP")
         if (!cfConnectingIp.isNullOrBlank() && isCloudflare(peer)) return cfConnectingIp.trim()

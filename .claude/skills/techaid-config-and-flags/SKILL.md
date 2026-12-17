@@ -57,6 +57,8 @@ Resolution order: env `DATASOURCE_URL` → property `db-url` → localhost defau
 | `AUTH0_CLIENT_ID` | `''` | `auth0.client-id` | `Auth0Service.kt:20` | |
 | `AUTH0_CLIENT_SECRET` | `''` | `auth0.client-secret` | `Auth0Service.kt:23` | |
 | `AUTH_DEV_TECH_WILDCARD` | `false` | `auth.dev-tech-wildcard` | `SecurityConfig.kt` (`DevTechWildcard`) | `true` makes the `dev:tech` permission grant every app authority except `read/write/delete:users`. Startup fails if on outside the `local`/`testing` profiles. Never set on api-production. |
+| `ORIGIN_AUTH_MODE` | `off` | `cta.origin-auth.mode` | `OriginAuthFilter` | Optional check that requests arrived through the CDN edge, which adds an `X-CTA-Origin-Auth` header. `off` / `log` (WARN `origin-auth: missing` or `origin-auth: mismatch` on logger `cta.app.config.OriginAuthFilter`, request still served) / `enforce` (403). Health probe paths `/actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness` are exempt in every mode. Unknown value fails startup |
+| `ORIGIN_AUTH_SECRETS` | `''` | `cta.origin-auth.secrets` | `OriginAuthFilter` | Comma-separated accepted header values (two allow zero-downtime rotation; blanks ignored; constant-time compare). Startup fails if mode is `enforce` and this is empty. A secret: Container App secret, never in the repo |
 | `GMAIL_CLIENT_ID` | `''` | `gmail.client-id` | `MailService.kt:23` | |
 | `GMAIL_CLIENT_SECRET` | `''` | `gmail.client-secret` | `MailService.kt:26` | |
 | `GMAIL_REFRESH_TOKEN` | `''` | `gmail.refresh-token` | `MailService.kt:29` | |

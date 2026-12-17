@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import mu.KotlinLogging
 import net.logstash.logback.marker.Markers
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.web.servlet.FilterRegistrationBean
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -22,9 +23,24 @@ class RequestFilterConfig {
     }
 
     @Bean
+    fun originAuthFilterRegistration(
+        @Value("\${cta.origin-auth.mode:off}") mode: String,
+        @Value("\${cta.origin-auth.secrets:}") secrets: String,
+        clientIpResolver: ClientIpResolver,
+    ): FilterRegistrationBean<OriginAuthFilter> {
+        val registration =
+            FilterRegistrationBean(
+                OriginAuthFilter(OriginAuthMode.parse(mode), OriginAuthFilter.parseSecrets(secrets), clientIpResolver),
+            )
+        // After access logging (a refusal is still logged), before everything else.
+        registration.order = Int.MIN_VALUE + 1
+        return registration
+    }
+
+    @Bean
     fun unknownPathFilterRegistration(): FilterRegistrationBean<UnknownPathFilter> {
         val registration = FilterRegistrationBean(UnknownPathFilter())
-        registration.order = Int.MIN_VALUE + 1
+        registration.order = Int.MIN_VALUE + 2
         return registration
     }
 }

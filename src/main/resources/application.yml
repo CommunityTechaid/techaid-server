@@ -216,6 +216,14 @@ auth:
   # if it is on anywhere else (RequiredConfigurationCheck).
   dev-tech-wildcard: ${AUTH_DEV_TECH_WILDCARD:false}
 
+cta:
+  origin-auth:
+    # Optional check that requests arrived through our CDN edge (OriginAuthFilter).
+    # off | log | enforce. Default off: nothing changes until the edge sends the header.
+    mode: ${ORIGIN_AUTH_MODE:off}
+    # Comma-separated accepted values of the X-CTA-Origin-Auth header; two allow rotation.
+    secrets: ${ORIGIN_AUTH_SECRETS:}
+
 typeform:
   #hmac key
   key: ${TYPEFORM_KEY:}
