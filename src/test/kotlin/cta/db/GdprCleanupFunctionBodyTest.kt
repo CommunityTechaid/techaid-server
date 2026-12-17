@@ -146,4 +146,30 @@ class GdprCleanupFunctionBodyTest {
             .describedAs("bookings are scrubbed, never deleted")
             .doesNotContain("delete from public.delivery_bookings")
     }
+
+    /**
+     * V26.12.17.1100: the free-text note on a delivery booking override is set to NULL 52 weeks
+     * after the override was created. The row is never deleted or otherwise changed.
+     */
+    @Test
+    fun `delivery booking override notes are nulled by creation time`() {
+        val body = functionBody()
+        val start = body.indexOf("UPDATE public.delivery_booking_overrides")
+        assertThat(start)
+            .describedAs("gdpr.performgdprcleanup() must scrub delivery booking override notes (V26.12.17.1100)")
+            .isNotNegative()
+        val statement = body.substring(start, body.indexOf(';', start))
+
+        assertThat(statement).contains("SET note = NULL")
+        assertThat(statement).contains("created_at <= (CURRENT_DATE - '52 weeks'::interval)")
+        assertThat(statement)
+            .describedAs("only the note may be overwritten")
+            .doesNotContain("cta_reference =")
+            .doesNotContain("created_at =")
+            .doesNotContain("created_by =")
+            .doesNotContain("consumed_at =")
+        assertThat(body.lowercase())
+            .describedAs("override rows are scrubbed, never deleted")
+            .doesNotContain("delete from public.delivery_booking_overrides")
+    }
 }
