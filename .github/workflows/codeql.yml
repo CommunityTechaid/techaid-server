@@ -61,9 +61,15 @@ jobs:
   # nothing blocks a merge on its result (dev has no branch protection). So it runs after merge,
   # on every push to dev, weekly and on demand: alerts land minutes after the merge, still long
   # before the manual promote to production.
+  #
+  # PAUSED 2026-12-17: CodeQL cannot extract Kotlin 2.5.0 ("Kotlin version 2.5.0 is too recent.
+  # CodeQL currently supports versions below 2.4.30"); the job has failed on every push since the
+  # Kotlin 2.5.0 upgrade on 2026-12-08. Support was added upstream then rolled back
+  # (github/codeql#23328, #23402); tracking issue github/codeql#23167. To re-enable once a CodeQL
+  # bundle supports 2.5, restore the condition below to: github.event_name != 'pull_request'
   analyze-kotlin:
     name: Analyze (java-kotlin)
-    if: github.event_name != 'pull_request'
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
