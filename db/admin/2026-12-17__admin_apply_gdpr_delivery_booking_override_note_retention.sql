@@ -3,7 +3,7 @@
 --
 -- APPLIED TO
 --   techaid_uat   2026-12-17 (Claude for Tony; manual cleanup as api_uat, checks 16-18 = 0)
---   techaid_prod  (not yet applied)
+--   techaid_prod  2026-12-17 (Claude for Tony, after the 6.5.0 promote; manual cleanup as api_prod, checks 16-18 = 0)
 --
 -- WHY THIS EXISTS. gdpr.performgdprcleanup() is owned by techaid_admin and lives in the gdpr
 -- schema, on which api_uat/api_prod have no CREATE. V26.12.17.1100 therefore self-gates and no-ops
