@@ -2,7 +2,7 @@
 -- techaid_prod (after the promote that carries V26.12.17.1000 + V26.12.17.1100).
 --
 -- APPLIED TO
---   techaid_uat   (not yet applied)
+--   techaid_uat   2026-12-17 (Claude for Tony; manual cleanup as api_uat, checks 16-18 = 0)
 --   techaid_prod  (not yet applied)
 --
 -- WHY THIS EXISTS. gdpr.performgdprcleanup() is owned by techaid_admin and lives in the gdpr
