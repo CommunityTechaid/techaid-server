@@ -72,7 +72,11 @@ class ClientIpResolver(
         val attributes =
             RequestContextHolder.getRequestAttributes() as? ServletRequestAttributes
                 ?: return false
-        val request = attributes.request
+        return isGatewayRequest(attributes.request)
+    }
+
+    /** For callers that run before the request is bound to [RequestContextHolder] (servlet filters). */
+    fun isGatewayRequest(request: HttpServletRequest): Boolean {
         val peer = request.remoteAddr ?: return false
         return isCloudflare(peer) && gatewayAuthenticated(request)
     }

@@ -43,6 +43,17 @@ class RequestFilterConfig {
         registration.order = Int.MIN_VALUE + 2
         return registration
     }
+
+    @Bean
+    fun anonymousGatewayFilterRegistration(
+        @Value("\${cta.gateway.anonymous-mode:off}") mode: String,
+        clientIpResolver: ClientIpResolver,
+    ): FilterRegistrationBean<AnonymousGatewayFilter> {
+        val registration = FilterRegistrationBean(AnonymousGatewayFilter(AnonymousGatewayMode.parse(mode), clientIpResolver))
+        // After the unknown-path filter; it logs once the GraphQL call has been answered.
+        registration.order = Int.MIN_VALUE + 3
+        return registration
+    }
 }
 
 private val accessLogger = KotlinLogging.logger("cta.access")
