@@ -17,7 +17,7 @@ import org.springframework.web.context.request.ServletRequestAttributes
  * fresh rate-limit bucket per request.
  */
 class ClientIpResolverTest {
-    private val resolver = ClientIpResolver()
+    private val resolver = ClientIpResolver("")
 
     @AfterEach
     fun clearRequest() {
@@ -27,12 +27,113 @@ class ClientIpResolverTest {
     private fun resolveFor(
         peer: String,
         cfConnectingIp: String? = null,
+        gatewayAuth: String? = null,
+        gatewayClientIp: String? = null,
+        resolver: ClientIpResolver = this.resolver,
     ): String {
         val request = MockHttpServletRequest()
         request.remoteAddr = peer
         if (cfConnectingIp != null) request.addHeader("CF-Connecting-IP", cfConnectingIp)
+        if (gatewayAuth != null) request.addHeader("X-CTA-Gateway-Auth", gatewayAuth)
+        if (gatewayClientIp != null) request.addHeader("X-CTA-Client-IP", gatewayClientIp)
         RequestContextHolder.setRequestAttributes(ServletRequestAttributes(request))
         return resolver.resolve()
+    }
+
+    /*
+     * The public API gateway (a Cloudflare Worker) calls the API itself, so the edge in front of
+     * the API reports the Worker's own egress address as CF-Connecting-IP (measured on UAT
+     * 2026-12-18: 2a06:98c0:3600::103 for every caller). The gateway forwards the visitor's address
+     * as X-CTA-Client-IP and proves it with X-CTA-Gateway-Auth, a shared secret.
+     */
+    private val gatewayResolver = ClientIpResolver("old-secret, current-secret")
+    private val workerEgress = "2a06:98c0:3600::103"
+
+    @Test
+    fun `trusts X-CTA-Client-IP from a Cloudflare peer when the gateway secret matches`() {
+        val ip =
+            resolveFor(
+                peer = "172.69.10.20",
+                cfConnectingIp = workerEgress,
+                gatewayAuth = "current-secret",
+                gatewayClientIp = "203.0.113.5",
+                resolver = gatewayResolver,
+            )
+        assertEquals("203.0.113.5", ip)
+    }
+
+    @Test
+    fun `accepts any configured gateway secret, so the secret can be rotated`() {
+        val ip =
+            resolveFor(
+                peer = "172.69.10.20",
+                cfConnectingIp = workerEgress,
+                gatewayAuth = "old-secret",
+                gatewayClientIp = "2001:db8::9",
+                resolver = gatewayResolver,
+            )
+        assertEquals("2001:db8::9", ip)
+    }
+
+    @Test
+    fun `ignores X-CTA-Client-IP when the gateway secret is wrong or missing`() {
+        val wrong =
+            resolveFor(
+                peer = "172.69.10.20",
+                cfConnectingIp = workerEgress,
+                gatewayAuth = "guess",
+                gatewayClientIp = "203.0.113.5",
+                resolver = gatewayResolver,
+            )
+        assertEquals(workerEgress, wrong)
+        val missing =
+            resolveFor(
+                peer = "172.69.10.20",
+                cfConnectingIp = workerEgress,
+                gatewayClientIp = "203.0.113.5",
+                resolver = gatewayResolver,
+            )
+        assertEquals(workerEgress, missing)
+    }
+
+    @Test
+    fun `ignores X-CTA-Client-IP when no gateway secret is configured`() {
+        // An empty secret must never match an empty header.
+        val ip =
+            resolveFor(
+                peer = "172.69.10.20",
+                cfConnectingIp = workerEgress,
+                gatewayAuth = "",
+                gatewayClientIp = "203.0.113.5",
+                resolver = ClientIpResolver(" , "),
+            )
+        assertEquals(workerEgress, ip)
+    }
+
+    @Test
+    fun `ignores the gateway headers when the peer is not Cloudflare`() {
+        // Straight to the origin FQDN: even the right secret does not make the header trusted.
+        val ip =
+            resolveFor(
+                peer = "198.51.100.7",
+                gatewayAuth = "current-secret",
+                gatewayClientIp = "203.0.113.5",
+                resolver = gatewayResolver,
+            )
+        assertEquals("198.51.100.7", ip)
+    }
+
+    @Test
+    fun `ignores an X-CTA-Client-IP that is not an IP address`() {
+        val ip =
+            resolveFor(
+                peer = "172.69.10.20",
+                cfConnectingIp = workerEgress,
+                gatewayAuth = "current-secret",
+                gatewayClientIp = "not-an-ip, 203.0.113.5",
+                resolver = gatewayResolver,
+            )
+        assertEquals(workerEgress, ip)
     }
 
     @Test

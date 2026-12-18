@@ -2,11 +2,13 @@ package cta.app.config
 
 import com.google.common.net.InetAddresses
 import jakarta.servlet.http.HttpServletRequest
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.security.web.util.matcher.IpAddressMatcher
 import org.springframework.stereotype.Component
 import org.springframework.web.context.request.RequestContextHolder
 import org.springframework.web.context.request.ServletRequestAttributes
 import java.net.Inet6Address
+import java.security.MessageDigest
 
 /**
  * Resolves the originating client IP for the current request, for use as a rate-limit key.
@@ -23,11 +25,27 @@ import java.net.Inet6Address
  * From any other peer the header is attacker-chosen and is ignored, and the peer address is the
  * key. Returns "unknown" outside a request context.
  *
+ * The public API gateway (techaid-server-public, a Cloudflare Worker) calls the API itself, so for
+ * its requests `CF-Connecting-IP` is the Worker's egress address, the same for every visitor
+ * (measured on UAT 2026-12-18). The gateway sends the visitor's address as [GATEWAY_CLIENT_IP_HEADER]
+ * with a shared secret in [GATEWAY_AUTH_HEADER] (`cta.gateway.secrets`, comma-separated for
+ * rotation). That address is used only when the peer is Cloudflare, the secret matches and the
+ * value is an IP literal; otherwise the rules above apply.
+ *
  * Works during GraphQL execution because the servlet request is available via
  * RequestContextHolder (same mechanism as GraphQlTelemetryInterceptor).
  */
 @Component
-class ClientIpResolver {
+class ClientIpResolver(
+    @Value("\${cta.gateway.secrets:}") gatewaySecrets: String,
+) {
+    private val acceptedGatewaySecrets: List<ByteArray> =
+        gatewaySecrets
+            .split(',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .map { it.toByteArray(Charsets.UTF_8) }
+
     fun resolve(): String {
         val attributes =
             RequestContextHolder.getRequestAttributes() as? ServletRequestAttributes
@@ -38,9 +56,25 @@ class ClientIpResolver {
     /** For callers that run before the request is bound to [RequestContextHolder] (servlet filters). */
     fun resolve(request: HttpServletRequest): String {
         val peer = request.remoteAddr ?: return "unknown"
+        if (!isCloudflare(peer)) return peer
+        gatewayClientIp(request)?.let { return it }
         val cfConnectingIp = request.getHeader("CF-Connecting-IP")
-        if (!cfConnectingIp.isNullOrBlank() && isCloudflare(peer)) return cfConnectingIp.trim()
+        if (!cfConnectingIp.isNullOrBlank()) return cfConnectingIp.trim()
         return peer
+    }
+
+    private fun gatewayClientIp(request: HttpServletRequest): String? {
+        if (acceptedGatewaySecrets.isEmpty()) return null
+        val presented = request.getHeader(GATEWAY_AUTH_HEADER) ?: return null
+        val bytes = presented.toByteArray(Charsets.UTF_8)
+        // No short-circuit: every accepted secret is compared, so timing does not reveal which matched.
+        var ok = false
+        for (secret in acceptedGatewaySecrets) {
+            if (MessageDigest.isEqual(secret, bytes)) ok = true
+        }
+        if (!ok) return null
+        val clientIp = request.getHeader(GATEWAY_CLIENT_IP_HEADER)?.trim() ?: return null
+        return clientIp.takeIf { InetAddresses.isInetAddress(it) }
     }
 
     /**
@@ -62,6 +96,9 @@ class ClientIpResolver {
         }
 
     companion object {
+        const val GATEWAY_AUTH_HEADER = "X-CTA-Gateway-Auth"
+        const val GATEWAY_CLIENT_IP_HEADER = "X-CTA-Client-IP"
+
         /** IPv6 literals become their /64 prefix; anything else is returned unchanged. */
         fun rateLimitKeyFor(address: String): String {
             // InetAddresses never does a DNS lookup, unlike InetAddress.getByName.

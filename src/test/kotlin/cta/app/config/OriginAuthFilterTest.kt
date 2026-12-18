@@ -43,7 +43,7 @@ class OriginAuthFilterTest {
     private fun filter(
         mode: OriginAuthMode,
         vararg secrets: String,
-    ) = OriginAuthFilter(mode, secrets.toList(), ClientIpResolver())
+    ) = OriginAuthFilter(mode, secrets.toList(), ClientIpResolver(""))
 
     private class Outcome(
         val status: Int,
