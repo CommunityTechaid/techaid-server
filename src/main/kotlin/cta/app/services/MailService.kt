@@ -7,6 +7,7 @@ import com.google.api.services.gmail.model.Message
 import com.google.auth.http.HttpCredentialsAdapter
 import com.google.auth.oauth2.UserCredentials
 import jakarta.activation.DataHandler
+import jakarta.mail.Message.RecipientType
 import jakarta.mail.Session
 import jakarta.mail.internet.InternetAddress
 import jakarta.mail.internet.MimeBodyPart
@@ -56,7 +57,31 @@ class MailService {
         Gmail.Builder(transport, jsonFactory, HttpCredentialsAdapter(credentials)).setApplicationName("Community Techaid").build()
     }
 
-    fun sendMessage(message: MimeMessage): Message = sendMessage(createMessageWithEmail(message))
+    /**
+     * Sends [message], minus any recipient on a reserved test domain (see [isReservedTestAddress]).
+     * The dashboard's live e2e specs create referees on example.org, and UAT sends real mail, so
+     * without this every run bounced back to the sending mailbox. Returns null, sending nothing,
+     * when no To or Cc recipient is left: a Bcc copy of an email nobody real receives is noise.
+     */
+    fun sendMessage(message: MimeMessage): Message? {
+        val dropped = mutableListOf<String>()
+        listOf(RecipientType.TO, RecipientType.CC, RecipientType.BCC).forEach { type ->
+            val recipients = message.getRecipients(type) ?: return@forEach
+            val (reserved, real) = recipients.partition { isReservedTestAddress((it as? InternetAddress)?.address ?: it.toString()) }
+            if (reserved.isNotEmpty()) {
+                dropped += reserved.map { it.toString() }
+                message.setRecipients(type, real.toTypedArray().ifEmpty { null })
+            }
+        }
+        if (message.getRecipients(RecipientType.TO).isNullOrEmpty() && message.getRecipients(RecipientType.CC).isNullOrEmpty()) {
+            logger.info { "Not sending '${message.subject}': every recipient is on a reserved test domain $dropped" }
+            return null
+        }
+        if (dropped.isNotEmpty()) {
+            logger.info { "Sending '${message.subject}' without reserved test-domain recipients $dropped" }
+        }
+        return sendMessage(createMessageWithEmail(message))
+    }
 
     fun sendMessage(message: Message): Message =
         gmail
@@ -120,4 +145,18 @@ fun createMessageWithEmail(emailContent: MimeMessage): Message {
     val message = Message()
     message.raw = encodedEmail
     return message
+}
+
+/** Domains reserved for testing and documentation (RFC 2606, RFC 6761): no mailbox exists there. */
+private val RESERVED_TEST_DOMAINS = listOf("example.com", "example.org", "example.net", "example", "test", "invalid", "localhost")
+
+/** True for an address on a reserved test domain or one of its subdomains, e.g. `x@example.org` or `x@foo.test`. */
+fun isReservedTestAddress(address: String): Boolean {
+    val domain =
+        address
+            .substringAfterLast('@')
+            .trim()
+            .trimEnd('.')
+            .lowercase()
+    return RESERVED_TEST_DOMAINS.any { domain == it || domain.endsWith(".$it") }
 }
