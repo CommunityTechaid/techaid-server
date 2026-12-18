@@ -63,16 +63,34 @@ class ClientIpResolver(
         return peer
     }
 
-    private fun gatewayClientIp(request: HttpServletRequest): String? {
-        if (acceptedGatewaySecrets.isEmpty()) return null
-        val presented = request.getHeader(GATEWAY_AUTH_HEADER) ?: return null
+    /**
+     * True when the current request came from the public gateway: a Cloudflare peer presenting one
+     * of the accepted gateway secrets. The gateway verifies a Turnstile token on every mutation
+     * before forwarding it (failing closed), so callers may skip their own check for such requests.
+     */
+    fun isGatewayRequest(): Boolean {
+        val attributes =
+            RequestContextHolder.getRequestAttributes() as? ServletRequestAttributes
+                ?: return false
+        val request = attributes.request
+        val peer = request.remoteAddr ?: return false
+        return isCloudflare(peer) && gatewayAuthenticated(request)
+    }
+
+    private fun gatewayAuthenticated(request: HttpServletRequest): Boolean {
+        if (acceptedGatewaySecrets.isEmpty()) return false
+        val presented = request.getHeader(GATEWAY_AUTH_HEADER) ?: return false
         val bytes = presented.toByteArray(Charsets.UTF_8)
         // No short-circuit: every accepted secret is compared, so timing does not reveal which matched.
         var ok = false
         for (secret in acceptedGatewaySecrets) {
             if (MessageDigest.isEqual(secret, bytes)) ok = true
         }
-        if (!ok) return null
+        return ok
+    }
+
+    private fun gatewayClientIp(request: HttpServletRequest): String? {
+        if (!gatewayAuthenticated(request)) return null
         val clientIp = request.getHeader(GATEWAY_CLIENT_IP_HEADER)?.trim() ?: return null
         return clientIp.takeIf { InetAddresses.isInetAddress(it) }
     }

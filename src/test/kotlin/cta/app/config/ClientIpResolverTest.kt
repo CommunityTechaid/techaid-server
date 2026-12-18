@@ -197,4 +197,31 @@ class ClientIpResolverTest {
         resolveFor(peer = "2a06:98c0:3600::103", cfConnectingIp = "2001:db8:aa:bb:1:2:3:4")
         assertEquals("2001:db8:aa:bb::/64", resolver.rateLimitKey())
     }
+
+    private fun isGatewayRequestFor(
+        peer: String,
+        gatewayAuth: String?,
+        resolver: ClientIpResolver = gatewayResolver,
+    ): Boolean {
+        val request = MockHttpServletRequest()
+        request.remoteAddr = peer
+        if (gatewayAuth != null) request.addHeader("X-CTA-Gateway-Auth", gatewayAuth)
+        RequestContextHolder.setRequestAttributes(ServletRequestAttributes(request))
+        return resolver.isGatewayRequest()
+    }
+
+    @Test
+    fun `isGatewayRequest needs a Cloudflare peer and an accepted secret`() {
+        assertEquals(true, isGatewayRequestFor("172.69.10.20", "current-secret"))
+        assertEquals(true, isGatewayRequestFor("172.69.10.20", "old-secret"))
+        assertEquals(false, isGatewayRequestFor("172.69.10.20", "wrong"))
+        assertEquals(false, isGatewayRequestFor("172.69.10.20", null))
+        assertEquals(false, isGatewayRequestFor("198.51.100.7", "current-secret"))
+        assertEquals(false, isGatewayRequestFor("172.69.10.20", "", ClientIpResolver("")))
+    }
+
+    @Test
+    fun `isGatewayRequest is false outside a request`() {
+        assertEquals(false, gatewayResolver.isGatewayRequest())
+    }
 }

@@ -2,6 +2,8 @@ package cta.app.graphql.mutations
 
 import cta.app.services.TurnstileService
 import io.zonky.test.db.AutoConfigureEmbeddedDatabase
+import org.hamcrest.Matchers.containsString
+import org.hamcrest.Matchers.not
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers
@@ -17,6 +19,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActions
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import java.time.LocalDate
@@ -38,6 +41,7 @@ import java.time.LocalDate
         "delivery-booking.rate-limit.max-requests=3",
         "delivery-booking.rate-limit.eligibility.max-requests=3",
         "delivery-booking.enforce-feature-flag=true",
+        "cta.gateway.secrets=gateway-test-secret",
     ],
 )
 class DeliveryBookingProtectionTest {
@@ -91,6 +95,8 @@ class DeliveryBookingProtectionTest {
         query: String,
         clientIp: String? = null,
         peer: String = CLOUDFLARE_EDGE,
+        gatewayAuth: String? = null,
+        gatewayClientIp: String? = null,
     ): ResultActions {
         val request =
             post("/graphql")
@@ -101,11 +107,14 @@ class DeliveryBookingProtectionTest {
                     it
                 }
         if (clientIp != null) request.header("CF-Connecting-IP", clientIp)
+        if (gatewayAuth != null) request.header("X-CTA-Gateway-Auth", gatewayAuth)
+        if (gatewayClientIp != null) request.header("X-CTA-Client-IP", gatewayClientIp)
         return mockMvc.perform(request)
     }
 
     companion object {
         private const val CLOUDFLARE_EDGE = "172.69.10.20"
+        private const val TURNSTILE_REJECTION = "We couldn't verify your browser. Please refresh the page and try again."
     }
 
     private fun eligibilityQuery(ctaReference: Long): String =
@@ -148,6 +157,61 @@ class DeliveryBookingProtectionTest {
             )
             // Pins the contract a later dashboard PR relies on to distinguish expected rejections.
             .andExpect(jsonPath("$.errors[0].extensions.classification").value("BAD_REQUEST"))
+    }
+
+    /*
+     * Behind the public gateway (techaid-server-public) the Worker verifies the visitor's Turnstile
+     * token itself, failing closed, before forwarding. Tokens are single-use, so a second siteverify
+     * here would always fail with a real secret (timeout-or-duplicate) and no booking could go
+     * through the gateway. A request that proves it came from the gateway skips the API's own check.
+     */
+    @Test
+    fun `a booking forwarded by the gateway is not verified with Turnstile a second time`() {
+        Mockito
+            .doThrow(DeliveryBookingException(TURNSTILE_REJECTION))
+            .`when`(turnstile)
+            .verifyOrThrow(ArgumentMatchers.any(), ArgumentMatchers.any())
+
+        graphQl(
+            bookingMutation(offeredDates(1)[0].toString(), windowId = "2", ctaReference = 970030L),
+            clientIp = "2a06:98c0:3600::103",
+            gatewayAuth = "gateway-test-secret",
+            gatewayClientIp = "203.0.113.40",
+        ).andExpect(status().isOk)
+            .andExpect(content().string(not(containsString(TURNSTILE_REJECTION))))
+        Mockito.verify(turnstile, Mockito.never()).verifyOrThrow(ArgumentMatchers.any(), ArgumentMatchers.any())
+    }
+
+    @Test
+    fun `a wrong gateway secret still gets the API's own Turnstile check`() {
+        Mockito
+            .doThrow(DeliveryBookingException(TURNSTILE_REJECTION))
+            .`when`(turnstile)
+            .verifyOrThrow(ArgumentMatchers.any(), ArgumentMatchers.any())
+
+        graphQl(
+            bookingMutation(offeredDates(1)[0].toString(), windowId = "2", ctaReference = 970031L),
+            clientIp = "2a06:98c0:3600::103",
+            gatewayAuth = "not-the-secret",
+            gatewayClientIp = "203.0.113.41",
+        ).andExpect(status().isOk)
+            .andExpect(jsonPath("$.errors[0].message").value(TURNSTILE_REJECTION))
+    }
+
+    @Test
+    fun `the gateway secret from a non-Cloudflare peer still gets the API's own Turnstile check`() {
+        Mockito
+            .doThrow(DeliveryBookingException(TURNSTILE_REJECTION))
+            .`when`(turnstile)
+            .verifyOrThrow(ArgumentMatchers.any(), ArgumentMatchers.any())
+
+        graphQl(
+            bookingMutation(offeredDates(1)[0].toString(), windowId = "2", ctaReference = 970032L),
+            peer = "198.51.100.7",
+            gatewayAuth = "gateway-test-secret",
+            gatewayClientIp = "203.0.113.42",
+        ).andExpect(status().isOk)
+            .andExpect(jsonPath("$.errors[0].message").value(TURNSTILE_REJECTION))
     }
 
     @Test
