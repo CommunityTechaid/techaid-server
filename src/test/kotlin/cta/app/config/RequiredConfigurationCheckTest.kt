@@ -143,4 +143,21 @@ class RequiredConfigurationCheckTest {
             .`as`("Docker and Azure Container Apps both supply HOSTNAME; requiring it would break bootRun")
             .doesNotContain("HOSTNAME")
     }
+
+    @Test
+    fun `access jwt log or enforce needs a team domain and an audience, off needs nothing`() {
+        assertThatCode { check(*complete).afterPropertiesSet() }.doesNotThrowAnyException()
+        assertThatCode { check(*complete, "cta.access.mode" to "off").afterPropertiesSet() }.doesNotThrowAnyException()
+        val noDomain = arrayOf(*complete, "cta.access.mode" to "enforce", "cta.access.audiences" to "aud")
+        assertThatIllegalStateException()
+            .isThrownBy { check(*noDomain).afterPropertiesSet() }
+            .withMessageContaining("ACCESS_TEAM_DOMAIN")
+        val noAud = arrayOf(*complete, "cta.access.mode" to "log", "cta.access.team-domain" to "t.cloudflareaccess.com")
+        assertThatIllegalStateException()
+            .isThrownBy { check(*noAud).afterPropertiesSet() }
+            .withMessageContaining("ACCESS_AUDIENCES")
+        assertThatCode {
+            check(*noAud, "cta.access.audiences" to "aud").afterPropertiesSet()
+        }.doesNotThrowAnyException()
+    }
 }
