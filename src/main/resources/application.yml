@@ -227,6 +227,9 @@ cta:
     # Comma-separated accepted values of X-CTA-Gateway-Auth, the secret the public API gateway
     # (techaid-server-public) sends with X-CTA-Client-IP. Unset = that header is never trusted.
     secrets: ${GATEWAY_SECRETS:}
+    # off | log. log = one WARN ("anonymous-gateway: direct") per anonymous /graphql call that did
+    # not come through the gateway; responses never change. Default off.
+    anonymous-mode: ${GATEWAY_ANONYMOUS_MODE:off}
 
 typeform:
   #hmac key

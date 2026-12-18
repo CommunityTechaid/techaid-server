@@ -1,0 +1,6 @@
+# UAT (api-testing runs with SPRING_PROFILES_ACTIVE=testing). Overrides application.yml there only.
+cta:
+  gateway:
+    # Log, don't block, anonymous /graphql calls that bypass the public gateway, to learn who a
+    # later block would stop. GATEWAY_ANONYMOUS_MODE=off on the container app turns it back off.
+    anonymous-mode: ${GATEWAY_ANONYMOUS_MODE:log}
