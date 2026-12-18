@@ -76,7 +76,12 @@ class DeliveryMutations(
         if (!rateLimiter.tryAcquire(clientIpResolver.rateLimitKey())) {
             throw DeliveryBookingException("Too many booking attempts. Please wait a few minutes and try again.")
         }
-        turnstile.verifyOrThrow(input.turnstileToken, clientIp)
+        // Behind the public gateway the Worker has already verified this token (failing closed), and
+        // Turnstile tokens are single-use: a second siteverify here would always fail with a real
+        // secret. So only a request that did not come through the gateway is verified here.
+        if (!clientIpResolver.isGatewayRequest()) {
+            turnstile.verifyOrThrow(input.turnstileToken, clientIp)
+        }
         // Prod sets enforce-feature-flag=true so the mutation is closed while the page is hidden;
         // elsewhere it stays open (default false) and the flag only gates the FE.
         if (enforceFeatureFlag &&
