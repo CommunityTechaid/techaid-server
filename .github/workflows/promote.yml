@@ -36,6 +36,9 @@ jobs:
         env:
           IMAGE_TAG: ${{ inputs.image_tag }}
           CONFIRMED: ${{ inputs.confirm_db_changes }}
+          # Cloudflare WAF rule 3 answers /actuator/info only to allow-listed IPs or a request
+          # carrying this key in x-cta-info-key. The key can read nothing else.
+          CTA_INFO_KEY: ${{ secrets.CTA_INFO_KEY }}
         run: bash .github/scripts/db-change-check.sh
 
   promote:
