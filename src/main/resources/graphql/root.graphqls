@@ -80,7 +80,7 @@ type AppError {
     context: [Map!]
 }
 
-"Build and version metadata for the running API instance"
+"Build and version metadata for the running API instance. Every field is null unless the caller is signed in."
 type BuildInfo {
     "Application version from build.gradle"
     version: String
