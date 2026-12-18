@@ -57,6 +57,7 @@ class RequiredConfigurationCheck(
 
         checkDevTechWildcard()
         checkOriginAuth()
+        checkAccessJwt()
     }
 
     /** An unknown mode, or `enforce` with no secret to compare against, must not start (it would lock everyone out). */
@@ -65,6 +66,18 @@ class RequiredConfigurationCheck(
         if (mode != OriginAuthMode.ENFORCE) return
         check(OriginAuthFilter.parseSecrets(environment.getProperty("cta.origin-auth.secrets")).isNotEmpty()) {
             "ORIGIN_AUTH_MODE is enforce but ORIGIN_AUTH_SECRETS is empty. Set at least one secret, or use log/off."
+        }
+    }
+
+    /** Log or enforce with no team domain or no audience could never validate a token (and enforce would lock everyone out). */
+    private fun checkAccessJwt() {
+        val mode = AccessJwtMode.parse(environment.getProperty("cta.access.mode"))
+        if (mode == AccessJwtMode.OFF) return
+        check(!environment.getProperty("cta.access.team-domain").isNullOrBlank()) {
+            "ACCESS_JWT_MODE is $mode but ACCESS_TEAM_DOMAIN is empty. Set the team domain, or use off."
+        }
+        check(AccessJwtFilter.parseList(environment.getProperty("cta.access.audiences")).isNotEmpty()) {
+            "ACCESS_JWT_MODE is $mode but ACCESS_AUDIENCES is empty. Set at least one application AUD tag, or use off."
         }
     }
 

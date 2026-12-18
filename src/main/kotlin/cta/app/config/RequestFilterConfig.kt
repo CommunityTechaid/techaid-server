@@ -54,6 +54,33 @@ class RequestFilterConfig {
         registration.order = Int.MIN_VALUE + 3
         return registration
     }
+
+    @Bean
+    fun accessJwtFilterRegistration(
+        @Value("\${cta.access.mode:off}") mode: String,
+        @Value("\${cta.access.team-domain:}") teamDomain: String,
+        @Value("\${cta.access.audiences:}") audiences: String,
+        @Value("\${cta.access.office-ips:}") officeIps: String,
+        clientIpResolver: ClientIpResolver,
+    ): FilterRegistrationBean<AccessJwtFilter> {
+        val parsedMode = AccessJwtMode.parse(mode)
+        // Off builds nothing that could reach the network; the verifier is never consulted.
+        val verifier =
+            if (parsedMode == AccessJwtMode.OFF) {
+                AccessJwtVerifier { "off" }
+            } else {
+                NimbusAccessJwtVerifier(
+                    NimbusAccessJwtVerifier.remoteKeys(teamDomain),
+                    NimbusAccessJwtVerifier.issuerFor(teamDomain),
+                    AccessJwtFilter.parseList(audiences),
+                )
+            }
+        val registration =
+            FilterRegistrationBean(AccessJwtFilter(parsedMode, verifier, AccessJwtFilter.parseList(officeIps), clientIpResolver))
+        // After the unknown-path filter, so unknown paths are 404 whatever the mode.
+        registration.order = Int.MIN_VALUE + 4
+        return registration
+    }
 }
 
 private val accessLogger = KotlinLogging.logger("cta.access")

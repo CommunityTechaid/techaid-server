@@ -223,6 +223,16 @@ cta:
     mode: ${ORIGIN_AUTH_MODE:off}
     # Comma-separated accepted values of the X-CTA-Origin-Auth header; two allow rotation.
     secrets: ${ORIGIN_AUTH_SECRETS:}
+  access:
+    # Optional check for a Cloudflare Access token (Cf-Access-Jwt-Assertion), see AccessJwtFilter.
+    # off | log | enforce. Default off: nothing changes, and no network call is made.
+    mode: ${ACCESS_JWT_MODE:off}
+    # Access team domain, e.g. example.cloudflareaccess.com. Keys come from /cdn-cgi/access/certs.
+    team-domain: ${ACCESS_TEAM_DOMAIN:}
+    # Comma-separated application AUD tags; a token is accepted if its aud contains any of them.
+    audiences: ${ACCESS_AUDIENCES:}
+    # Comma-separated IPs/CIDRs that are never asked for a token.
+    office-ips: ${ACCESS_OFFICE_IPS:}
   gateway:
     # Comma-separated accepted values of X-CTA-Gateway-Auth, the secret the public API gateway
     # (techaid-server-public) sends with X-CTA-Client-IP. Unset = that header is never trusted.
