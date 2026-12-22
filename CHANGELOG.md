@@ -1,5 +1,23 @@
 # Changelog
 
+## [6.6.0](https://github.com/CommunityTechaid/techaid-server/compare/v6.5.0...v6.6.0) (2026-12-22)
+
+
+### Features
+
+* per-IP request budgets for the referee lookup and delivery availability ([#467](https://github.com/CommunityTechaid/techaid-server/issues/467)) ([5f7e8ef](https://github.com/CommunityTechaid/techaid-server/commit/5f7e8ef19553dcdacb6922d72fbe7fe191f67342))
+* **security:** log anonymous GraphQL calls that bypass the public gateway ([#455](https://github.com/CommunityTechaid/techaid-server/issues/455)) ([2763d3d](https://github.com/CommunityTechaid/techaid-server/commit/2763d3d9244b6603e070c25454d4524be2386931))
+* **security:** optional Cloudflare Access token check (off by default) ([#459](https://github.com/CommunityTechaid/techaid-server/issues/459)) ([d245540](https://github.com/CommunityTechaid/techaid-server/commit/d2455401f6a9b2244a909da11906d579c829af1a))
+* **security:** return buildInfo only to signed-in callers ([#456](https://github.com/CommunityTechaid/techaid-server/issues/456)) ([d388d60](https://github.com/CommunityTechaid/techaid-server/commit/d388d602056d8e0752628db3b720eeb20f28cc2a))
+* **security:** trust the public gateway's client IP when its secret matches ([#451](https://github.com/CommunityTechaid/techaid-server/issues/451)) ([900d126](https://github.com/CommunityTechaid/techaid-server/commit/900d12616ea13f4fd6f91c370330a54a3bba8339))
+* **security:** trust the public gateway's Turnstile check on bookings ([#454](https://github.com/CommunityTechaid/techaid-server/issues/454)) ([3db97ff](https://github.com/CommunityTechaid/techaid-server/commit/3db97ff8e77ffbf77141d476823cb14cb5c23053))
+* seed the public-pages-moved feature flag (off) ([#458](https://github.com/CommunityTechaid/techaid-server/issues/458)) ([9a42d14](https://github.com/CommunityTechaid/techaid-server/commit/9a42d14141988c510f01438150754892cc28b5b8))
+
+
+### Bug Fixes
+
+* **mail:** don't send email to reserved test domains ([#453](https://github.com/CommunityTechaid/techaid-server/issues/453)) ([7bddc1d](https://github.com/CommunityTechaid/techaid-server/commit/7bddc1da48e3c9d5760f9dee97503928f609d758))
+
 ## [6.5.0](https://github.com/CommunityTechaid/techaid-server/compare/v6.4.0...v6.5.0) (2026-12-17)
 
 
