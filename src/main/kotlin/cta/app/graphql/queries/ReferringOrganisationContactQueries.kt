@@ -5,9 +5,12 @@ import cta.app.ReferringOrganisationContactNote
 import cta.app.ReferringOrganisationContactRepository
 import cta.app.graphql.filters.ReferringOrganisationContactPublicWhereInput
 import cta.app.graphql.filters.ReferringOrganisationContactWhereInput
+import cta.app.services.BookingRateLimiter
+import cta.app.services.PublicCreateThrottle
 import cta.graphql.KeyValuePair
 import cta.graphql.PaginationInput
 import cta.graphql.sortOf
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
@@ -21,6 +24,8 @@ import java.util.Optional
 @Controller
 class ReferringOrganisationContactQueries(
     private val referringOrganisationContacts: ReferringOrganisationContactRepository,
+    private val publicThrottle: PublicCreateThrottle,
+    @Qualifier("publicContactLookupRateLimiter") private val lookupRateLimiter: BookingRateLimiter,
 ) {
     @PreAuthorize("hasAnyAuthority('app:admin', 'read:referees')")
     @QueryMapping
@@ -57,12 +62,16 @@ class ReferringOrganisationContactQueries(
      * cap has to stay comfortably above the number of contacts one address can legitimately
      * have rather than being 1 - otherwise a genuine duplicate is silently auto-selected
      * instead of being offered as a choice.
+     *
+     * Rate-limited per client IP, with staff exempt (see
+     * [cta.app.config.PublicCreateRateLimiterConfig]).
      */
     @QueryMapping
     fun referringOrganisationContactsPublic(
         @Argument where: ReferringOrganisationContactPublicWhereInput,
         @Argument orderBy: MutableList<KeyValuePair>?,
     ): List<ReferringOrganisationContactPublic> {
+        publicThrottle.acquireLookupOrThrow(lookupRateLimiter)
         val sort: Sort = orderBy?.let { sortOf(it, PUBLIC_SORT_KEYS) } ?: Sort.unsorted()
         return referringOrganisationContacts
             .findAll(where.build(), PageRequest.of(0, MAX_PUBLIC_RESULTS, sort))

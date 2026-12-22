@@ -5,6 +5,7 @@ import cta.app.config.ClientIpResolver
 import cta.app.graphql.mutations.DeliveryBookingException
 import cta.app.services.BookingRateLimiter
 import cta.app.services.DeliveryService
+import cta.app.services.PublicCreateThrottle
 import graphql.GraphQLError
 import graphql.GraphqlErrorBuilder
 import org.springframework.beans.factory.annotation.Qualifier
@@ -23,12 +24,15 @@ class DeliveryQueries(
     private val delivery: DeliveryService,
     @Qualifier("deliveryBookingEligibilityRateLimiter") private val rateLimiter: BookingRateLimiter,
     private val clientIpResolver: ClientIpResolver,
+    private val publicThrottle: PublicCreateThrottle,
+    @Qualifier("publicDeliveryAvailabilityRateLimiter") private val availabilityRateLimiter: BookingRateLimiter,
 ) {
     @QueryMapping
     fun deliveryAvailabilityPublic(
         @Argument ctaReference: Long?,
-    ): List<DeliveryDayAvailabilityGql> =
-        delivery.availability(ctaReference = ctaReference).map { day ->
+    ): List<DeliveryDayAvailabilityGql> {
+        publicThrottle.acquireLookupOrThrow(availabilityRateLimiter)
+        return delivery.availability(ctaReference = ctaReference).map { day ->
             DeliveryDayAvailabilityGql(
                 date = day.date.toString(),
                 dayOfWeek = delivery.dayOfWeekName(day.date),
@@ -42,6 +46,7 @@ class DeliveryQueries(
                     },
             )
         }
+    }
 
     /**
      * Lets the booking form check a CTA reference before submit rather than only finding out at

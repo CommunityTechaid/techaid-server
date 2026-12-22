@@ -53,8 +53,12 @@ delivery-booking:
 
 public-lookup:
   rate-limit:
+    # High caps so the anonymous lookup tests (all from one local IP) aren't throttled.
     organisations:
-      # High cap so the anonymous typeahead tests (all from one local IP) aren't throttled.
+      max-requests: 1000
+    contacts:
+      max-requests: 1000
+    delivery-availability:
       max-requests: 1000
 
 zonky:

@@ -8,6 +8,8 @@ import cta.app.ReferringOrganisationContactRepository
 import cta.app.ReferringOrganisationRepository
 import cta.app.config.GraphQLScalarConfig
 import cta.app.graphql.filters.ReferringOrganisationContactPublicWhereInput
+import cta.app.services.BookingRateLimiter
+import cta.app.services.PublicCreateThrottle
 import cta.graphql.ExactTextComparison
 import graphql.scalars.ExtendedScalars
 import graphql.schema.GraphQLInputObjectType
@@ -37,6 +39,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import java.time.Clock
 
 /**
  * Pins the anonymous referee lookup to a single exact address.
@@ -246,7 +249,11 @@ class PublicContactLookupTest {
             .thenReturn(PageImpl(emptyList<ReferringOrganisationContact>()))
         val pageable = ArgumentCaptor.forClass(Pageable::class.java)
 
-        ReferringOrganisationContactQueries(repository).referringOrganisationContactsPublic(
+        ReferringOrganisationContactQueries(
+            repository,
+            Mockito.mock(PublicCreateThrottle::class.java),
+            BookingRateLimiter(Clock.systemUTC(), false, 1, 1),
+        ).referringOrganisationContactsPublic(
             ReferringOrganisationContactPublicWhereInput(email = ExactTextComparison(_eq = "someone@example.com")),
             null,
         )
