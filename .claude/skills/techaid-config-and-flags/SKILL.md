@@ -73,6 +73,7 @@ Resolution order: env `DATASOURCE_URL` → property `db-url` → localhost defau
 | `HOSTNAME` | *(none — supplied by container runtime)* | metrics tag `instance` | Micrometer (application.yml:29) | Unset on bare-metal local runs → placeholder error only if metrics tag resolution occurs; docker/K8s always set it |
 | `PUBLIC_CREATE_RATE_LIMIT_ENABLED` | `true` | `public-create.rate-limit.enabled` | `PublicCreateRateLimiterConfig` | Per-client-IP throttle on anonymous `createDeviceRequest`; callers with `app:admin` or `write:organisations` are exempt. `false` removes the throttle silently — a security control |
 | `PUBLIC_CREATE_RATE_LIMIT_DEVICE_REQUEST_MAX` / `_WINDOW_SECONDS` | `20` / `3600` | `public-create.rate-limit.device-request.*` | same | Sized from prod telemetry (busiest IP: 5/hour); see the config class KDoc |
+| `PUBLIC_LOOKUP_RATE_LIMIT_{ORGANISATIONS,CONTACTS,DELIVERY_AVAILABILITY}_MAX` / `_WINDOW_SECONDS` | `60`, `30`, `30` / `600` | `public-lookup.rate-limit.*` | same | Per-client-IP budgets on the anonymous lookups; staff exempt. `PUBLIC_LOOKUP_RATE_LIMIT_ENABLED` switches all three |
 
 ### Axes that exist only as `@Value` defaults (no yml entry, no env var today)
 

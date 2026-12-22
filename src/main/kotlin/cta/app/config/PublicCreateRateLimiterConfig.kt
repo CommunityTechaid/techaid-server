@@ -39,6 +39,30 @@ class PublicCreateRateLimiterConfig {
     ): BookingRateLimiter = BookingRateLimiter(Clock.systemUTC(), enabled, maxRequests, windowSeconds)
 
     /**
+     * The referee lookup by email on the public request form: 30 per 10 minutes per client IP. The
+     * form sends one per submitted email address. Measured in production over 90 days to
+     * 2026-12-22, all callers together peaked at 7 in 10 minutes. Staff are exempt.
+     */
+    @Bean
+    fun publicContactLookupRateLimiter(
+        @Value("\${public-lookup.rate-limit.enabled:true}") enabled: Boolean,
+        @Value("\${public-lookup.rate-limit.contacts.max-requests:30}") maxRequests: Int,
+        @Value("\${public-lookup.rate-limit.contacts.window-seconds:600}") windowSeconds: Long,
+    ): BookingRateLimiter = BookingRateLimiter(Clock.systemUTC(), enabled, maxRequests, windowSeconds)
+
+    /**
+     * The delivery days on the public booking page: 30 per 10 minutes per client IP. The page loads
+     * them once per booking, plus retries. Over the same 90 days, all callers together peaked at 8
+     * in 10 minutes. Staff are exempt.
+     */
+    @Bean
+    fun publicDeliveryAvailabilityRateLimiter(
+        @Value("\${public-lookup.rate-limit.enabled:true}") enabled: Boolean,
+        @Value("\${public-lookup.rate-limit.delivery-availability.max-requests:30}") maxRequests: Int,
+        @Value("\${public-lookup.rate-limit.delivery-availability.window-seconds:600}") windowSeconds: Long,
+    ): BookingRateLimiter = BookingRateLimiter(Clock.systemUTC(), enabled, maxRequests, windowSeconds)
+
+    /**
      * The native equalities form (submitEqualities). One submit per device request, plus retries
      * when the Sheet is briefly unavailable, so it gets the same budget as the create it follows.
      */

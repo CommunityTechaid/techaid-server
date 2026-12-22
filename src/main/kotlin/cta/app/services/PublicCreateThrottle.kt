@@ -33,7 +33,8 @@ class PublicCreateThrottle(
     }
 
     /**
-     * The anonymous organisation lookup (#352). Any staff read or write scope that reaches the
+     * The anonymous lookups on the public forms: organisations (#352), referees and delivery
+     * availability, each with its own limiter. Any staff read or write scope that reaches the
      * dashboard's organisation picker is exempt; everyone else spends the per-IP budget.
      */
     fun acquireLookupOrThrow(limiter: BookingRateLimiter) {
@@ -57,7 +58,7 @@ class PublicCreateThrottle(
     }
 }
 
-/** Raised when an anonymous organisation lookup is over its per-client budget (#352). */
+/** Raised when an anonymous lookup is over its per-client budget (#352). */
 class PublicLookupRateLimitException : RuntimeException("Too many searches from your network. Please wait a few minutes and try again.")
 
 @ControllerAdvice
