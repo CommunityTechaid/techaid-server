@@ -39,6 +39,9 @@ jobs:
           # Cloudflare WAF rule 3 answers /actuator/info only to allow-listed IPs or a request
           # carrying this key in x-cta-info-key. The key can read nothing else.
           CTA_INFO_KEY: ${{ secrets.CTA_INFO_KEY }}
+          # Cloudflare Access service token, sent to api-testing only.
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: bash .github/scripts/db-change-check.sh
 
   promote:
