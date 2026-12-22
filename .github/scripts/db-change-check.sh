@@ -27,10 +27,17 @@ DESTRUCTIVE='\b(drop[[:space:]]+(table|column|schema)|truncate|delete[[:space:]]
 # Cloudflare answers /actuator/info only to allow-listed IPs or with the x-cta-info-key header
 # (CTA_INFO_KEY, a repo secret in promote.yml). Without it a GitHub runner gets 403, the commit is
 # "unknown" and the run asks for confirm_db_changes, so a missing key fails safe.
+#
+# api-testing may also be behind Cloudflare Access, so it alone is sent a service token
+# (CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET, repo secrets). Missing or refused fails safe too:
+# curl doesn't follow the login redirect, and no commit is found in its body.
 deployed_commit() {
   local body
   local key_header=()
   if [ -n "${CTA_INFO_KEY:-}" ]; then key_header=(-H "x-cta-info-key: $CTA_INFO_KEY"); fi
+  if [ "$1" = api-testing.communitytechaid.org.uk ] && [ -n "${CF_ACCESS_CLIENT_ID:-}" ] && [ -n "${CF_ACCESS_CLIENT_SECRET:-}" ]; then
+    key_header+=(-H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET")
+  fi
   for _ in 1 2 3; do
     if body=$(curl -sf -m 120 "${key_header[@]}" "https://$1/actuator/info"); then
       grep -o '"commit":"[0-9a-f]*"' <<<"$body" | cut -d'"' -f4
